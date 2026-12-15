@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00463c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trip money">
+<title>Trip money</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Trip money</h1>
+  <button type="button" id="sync" class="sync">Loading…</button>
+</header>
+
+<!-- Sign in -->
+<section id="v-login" class="view">
+  <div class="card">
+    <h2>Sign in</h2>
+    <p class="mute">First time on this phone? Paste the connector link from the setup steps, pick your name and choose a PIN. Your first sign-in sets your PIN.</p>
+    <form id="loginForm" autocomplete="off">
+      <label for="lUrl">Connector link (Apps Script web app URL)</label>
+      <input id="lUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" required>
+      <label for="lName">Your name, as on the People tab</label>
+      <input id="lName" required placeholder="Racquelle">
+      <label for="lPin">PIN (4 or more digits)</label>
+      <input id="lPin" type="password" inputmode="numeric" minlength="4" required>
+      <button class="go" type="submit">Sign in</button>
+      <p class="err" id="lErr" role="alert"></p>
+    </form>
+  </div>
+</section>
+
+<!-- Add -->
+<section id="v-add" class="view">
+  <form id="f" autocomplete="off" class="card hero">
+    <label for="amt">Amount</label>
+    <input id="amt" inputmode="decimal" placeholder="0" required>
+    <div class="seg" id="cur"></div>
+    <p class="conv" id="conv">&nbsp;</p>
+    <label>What for</label>
+    <div class="seg" id="cat"></div>
+    <label>Paid by</label>
+    <div class="seg" id="paid"></div>
+    <label>Who it's for</label>
+    <div class="seg" id="for"></div>
+    <div class="row">
+      <div><label for="date">Date</label><input id="date" type="date" required></div>
+      <div class="wide"><label for="note">Note</label><input id="note" maxlength="80" placeholder="Dinner in the medina"></div>
+    </div>
+    <div class="row">
+      <button class="go" type="submit" id="save">Add expense</button>
+      <button type="button" id="cancel" class="hide">Cancel</button>
+      <button type="button" id="del" class="hide danger">Delete</button>
+    </div>
+  </form>
+  <p class="mute pad" id="addHint"></p>
+</section>
+
+<!-- Tally -->
+<section id="v-tally" class="view">
+  <div class="filters" id="filt"></div>
+  <div id="list"></div>
+</section>
+
+<!-- Summary -->
+<section id="v-summary" class="view">
+  <div class="card">
+    <h2>Who owes whom</h2>
+    <p class="owe" id="owe">All square</p>
+    <p class="mute" id="owe2"></p>
+    <button type="button" id="settle" class="hide">Record that it's paid back</button>
+  </div>
+  <div class="card"><h2>By category</h2><div class="bars" id="byCat"></div></div>
+  <div class="card"><h2>By place</h2><div class="bars" id="byPlace"></div></div>
+  <p class="mute pad">Totals show shared costs plus your own, in CAD. Your partner's personal costs aren't included.</p>
+</section>
+
+<!-- My budget -->
+<section id="v-budget" class="view">
+  <div class="card hero" id="budgetHero"></div>
+  <div class="card"><div class="figs" id="figs"></div></div>
+  <div class="card"><h2>Your last 7 days</h2><div class="bars" id="days"></div></div>
+  <div class="card">
+    <h2>This phone</h2>
+    <p class="mute" id="who"></p>
+    <div class="row"><button type="button" id="syncNow">Sync now</button><button type="button" id="signout">Sign out</button></div>
+  </div>
+</section>
+
+<nav id="nav">
+  <a href="#add" data-v="add">Add</a>
+  <a href="#tally" data-v="tally">Tally</a>
+  <a href="#summary" data-v="summary">Summary</a>
+  <a href="#budget" data-v="budget">My budget</a>
+</nav>
+
+<div id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
+<script src="app.js"></script>
+</body>
+</html>

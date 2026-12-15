@@ -1,0 +1,280 @@
+'use strict';
+{
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money0 = n => (n < 0 ? '-' : '') + '$' + Math.round(Math.abs(n)).toLocaleString('en-CA');
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayDiff = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
+const today = () => ymd(new Date());
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------- defaults (replaced by the sheet after the first sync) ----------
+const DEF_PLACES = [['2026-12-01', 'Before the trip', 'CAD'], ['2027-01-20', 'Marrakech', 'MAD'], ['2027-01-22', 'Rabat & Casablanca', 'MAD'], ['2027-01-23', 'Fez', 'MAD'], ['2027-01-24', 'Chefchaouen', 'MAD'], ['2027-01-25', 'Tangier', 'MAD'], ['2027-01-26', 'Seville', 'EUR'], ['2027-01-29', 'Lagos', 'EUR'], ['2027-01-31', 'Lisbon', 'EUR'], ['2027-02-02', 'Sintra', 'EUR'], ['2027-02-03', 'Porto', 'EUR'], ['2027-02-06', 'Santiago', 'EUR'], ['2027-02-07', 'Oviedo', 'EUR'], ['2027-02-09', 'Paris', 'EUR'], ['2027-02-11', 'After the trip', 'CAD']];
+const CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Groceries', 'Other'];
+
+// ---------- state ----------
+let cfg = ls.get('tm-cfg', null);           // {url, name, pin}
+let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142 }, places: DEF_PLACES, names: ['Racquelle', 'Brett'], me: null, at: null });
+let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
+let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
+let st = {};
+
+const placeOf = d => { let p = data.places[0] || ['', '—', 'CAD']; for (const x of data.places) if (d >= x[0]) p = x; return p; };
+const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
+const me = () => cfg && cfg.name;
+const other = () => names().find(n => n !== me()) || '';
+
+function view() {
+  const m = new Map(data.rows.map(r => [r.id, r]));
+  for (const o of outbox) { if (o.op === 'put') m.set(o.row.id, Object.assign({ wait: true }, o.row)); else m.delete(o.id); }
+  return [...m.values()];
+}
+
+// ---------- sync ----------
+async function sync() {
+  if (!cfg || syncing) return;
+  if (!navigator.onLine) { status(); return; }
+  syncing = true; status();
+  const ops = outbox.slice();
+  try {
+    const res = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ name: cfg.name, pin: cfg.pin, ops }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Sync failed');
+    outbox = outbox.slice(ops.length); ls.set('tm-outbox', outbox);
+    data = { rows: j.rows, rates: j.rates, places: j.places.length ? j.places : DEF_PLACES, names: j.names, me: j.me, at: j.at };
+    ls.set('tm-data', data); lastErr = '';
+  } catch (e) { lastErr = String(e.message || e); }
+  syncing = false; render();
+}
+function status() {
+  const n = outbox.length;
+  let t = syncing ? 'Syncing…' : !navigator.onLine ? (n ? n + ' waiting · offline' : 'Offline') : lastErr ? 'Sync problem' : n ? n + ' waiting' : 'Synced';
+  $('sync').textContent = t;
+  $('sync').title = lastErr;
+}
+function queue(o) {
+  outbox = outbox.filter(x => (x.op === 'put' ? x.row.id : x.id) !== (o.op === 'put' ? o.row.id : o.id));
+  outbox.push(o); ls.set('tm-outbox', outbox); render(); sync();
+}
+const put = row => queue({ op: 'put', row });
+const del = id => queue({ op: 'del', id });
+addEventListener('online', sync);
+addEventListener('offline', status);
+setInterval(sync, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+$('sync').addEventListener('click', sync);
+$('syncNow').addEventListener('click', sync);
+
+// ---------- sign in ----------
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const url = $('lUrl').value.trim(), name = $('lName').value.trim(), pinRaw = $('lPin').value;
+  $('lErr').textContent = '';
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { $('lErr').textContent = 'That link should start with https://script.google.com/'; return; }
+  const pin = await sha(name.toLowerCase() + ':' + pinRaw);
+  try {
+    const res = await fetch(url, { method: 'POST', body: JSON.stringify({ name, pin, ops: [] }) });
+    const j = await res.json();
+    if (!j.ok) { $('lErr').textContent = j.error; return; }
+    cfg = { url, name: j.me.name, pin }; ls.set('tm-cfg', cfg);
+    data = { rows: j.rows, rates: j.rates, places: j.places.length ? j.places : DEF_PLACES, names: j.names, me: j.me, at: j.at };
+    ls.set('tm-data', data);
+    resetForm(); location.hash = '#add'; route();
+  } catch (err) { $('lErr').textContent = 'Could not reach the connector. Check the link and that you are online.'; }
+});
+$('signout').addEventListener('click', () => {
+  if (outbox.length && $('signout').dataset.sure !== '1') { $('signout').dataset.sure = '1'; $('signout').textContent = outbox.length + ' unsynced. Tap again to sign out anyway'; return; }
+  ls.del('tm-cfg'); ls.del('tm-data'); ls.del('tm-outbox');
+  cfg = null; outbox = []; location.hash = ''; route();
+});
+
+// ---------- add / edit form ----------
+function seg(el, key, opts) {
+  $(el).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('');
+}
+function drawForm() {
+  seg('cur', 'cur', [['MAD', 'MAD'], ['EUR', 'EUR'], ['CAD', 'CAD']]);
+  seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
+  seg('paid', 'paid', names().map(n => [n, n]));
+  seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, n + ' only'])]);
+  conv();
+}
+function conv() {
+  const a = parseFloat($('amt').value.replace(',', '.'));
+  const r = data.rates[st.cur] || 1;
+  $('conv').textContent = a > 0 && st.cur !== 'CAD' ? '≈ ' + money(a * r) + ' CAD' : ' ';
+}
+for (const k of ['cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
+$('amt').addEventListener('input', conv);
+$('date').addEventListener('change', () => { if (!editing) { st.cur = placeOf($('date').value)[2]; drawForm(); } });
+
+function resetForm() {
+  editing = null; const t = today();
+  $('date').value = t;
+  st = { cur: placeOf(t)[2], cat: 'Food', paid: me() || names()[0], for: 'Both' };
+  $('amt').value = ''; $('note').value = '';
+  $('save').textContent = 'Add expense';
+  $('cancel').classList.add('hide'); $('del').classList.add('hide');
+  drawForm();
+}
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const amt = parseFloat($('amt').value.replace(',', '.'));
+  if (!(amt > 0)) { $('amt').focus(); return; }
+  if (st.paid !== me() && st.for !== me() && st.for !== 'Both') { toast('You can only log costs you paid or that are for you'); return; }
+  const old = editing ? view().find(x => x.id === editing) : null;
+  const rate = old && old.cur === st.cur ? old.rate : (data.rates[st.cur] || 1);
+  const row = {
+    id: editing || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
+    date: $('date').value, amt, cur: st.cur, rate, cad: Math.round(amt * rate * 100) / 100,
+    cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me()
+  };
+  put(row);
+  toast(editing ? 'Saved changes' : 'Added ' + money(row.cad));
+  const wasEditing = editing; resetForm();
+  if (wasEditing) location.hash = '#tally';
+});
+$('cancel').addEventListener('click', () => { const w = editing; resetForm(); if (w) location.hash = '#tally'; });
+$('del').addEventListener('click', () => {
+  const x = view().find(y => y.id === editing);
+  if (x) { lastDel = x; del(x.id); toast('Deleted', true); }
+  resetForm(); location.hash = '#tally';
+});
+function edit(id) {
+  const x = view().find(y => y.id === id); if (!x) return;
+  editing = id; st = { cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
+  $('amt').value = x.amt; $('date').value = x.date; $('note').value = x.note || '';
+  $('save').textContent = 'Save changes';
+  $('cancel').classList.remove('hide'); $('del').classList.remove('hide');
+  drawForm(); location.hash = '#add';
+}
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) edit(b.dataset.id); });
+$('filt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.v; render(); });
+
+// ---------- toast ----------
+let tt;
+function toast(m, undo) {
+  $('tmsg').textContent = m; $('tundo').style.display = undo ? '' : 'none'; $('toast').style.display = 'flex';
+  clearTimeout(tt); tt = setTimeout(() => { $('toast').style.display = 'none'; }, undo ? 6000 : 2500);
+}
+$('tundo').addEventListener('click', () => { if (lastDel) { const r = Object.assign({}, lastDel); delete r.wait; put(r); lastDel = null; } $('toast').style.display = 'none'; });
+
+// ---------- money maths ----------
+// My spending: half of shared costs, all of costs just for me. Paybacks are not spending.
+const share = r => r.cat === 'Payback' ? 0 : r.for === 'Both' ? r.cad / 2 : r.for === me() ? r.cad : 0;
+// What I owe for a row (paybacks included, so paying back settles the balance).
+const owed = r => r.for === 'Both' ? r.cad / 2 : r.for === me() ? r.cad : 0;
+function balance(rows) {
+  let b = 0; for (const r of rows) { if (r.paid === me()) b += r.cad; b -= owed(r); }
+  return Math.round(b * 100) / 100; // > 0: the other person owes me
+}
+
+// ---------- render ----------
+function render() {
+  status();
+  if (!cfg) return;
+  const rows = view(), t = today();
+  const spend = rows.filter(r => r.cat !== 'Payback');
+
+  // Tally
+  $('filt').innerHTML = [['all', 'All'], ['mine', 'Mine'], ...CATS.map(c => [c, c]), ['Payback', 'Paybacks']]
+    .map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${filter === v}">${esc(l)}</button>`).join('');
+  const shown = rows.filter(r => filter === 'all' || r.cat === filter || (filter === 'mine' && share(r) > 0))
+    .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+  const days = {}; for (const r of shown) (days[r.date] = days[r.date] || []).push(r);
+  const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+  $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
+    `<div class="day"><h3><span>${esc(fmtD(d))} · ${esc(placeOf(d)[1])}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
+      ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.paid)} paid ${esc(e.for)} back</span><span class="a">${money(e.cad)}</span></button>`
+      : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(e.paid)} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(e.for)}</span></button>`).join('')}</div>`).join('')
+    : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
+
+  // Summary
+  const bal = balance(rows), o = other();
+  if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; $('settle').classList.add('hide'); }
+  else {
+    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes you <em>${money(bal)}</em>` : `You owe ${esc(o)} <em>${money(-bal)}</em>`;
+    $('owe2').textContent = 'Shared costs count as half each, plus anything one of you paid for the other.';
+    $('settle').classList.remove('hide');
+  }
+  const bars = (el, groups) => {
+    const max = Math.max(1, ...groups.map(g => g[1]));
+    $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
+  };
+  const grp = f => { const m = {}; for (const e of spend) m[f(e)] = (m[f(e)] || 0) + e.cad; return Object.entries(m); };
+  bars('byCat', grp(e => e.cat).sort((a, b) => b[1] - a[1]));
+  const order = data.places.map(p => p[1]);
+  bars('byPlace', grp(e => placeOf(e.date)[1]).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
+
+  // My budget
+  const m = data.me || { budget: 0, start: '2027-01-20', end: '2027-02-10' };
+  const tripDays = dayDiff(m.start, m.end) + 1;
+  const before = t < m.start, after = t > m.end;
+  const daysLeft = before ? tripDays : after ? 0 : dayDiff(t, m.end) + 1;
+  const dayN = before ? 0 : after ? tripDays : dayDiff(m.start, t) + 1;
+  const spent = spend.reduce((s, r) => s + share(r), 0);
+  const spentBefore = spend.filter(r => r.date < t).reduce((s, r) => s + share(r), 0);
+  const spentToday = spend.filter(r => r.date === t).reduce((s, r) => s + share(r), 0);
+  const allowance = daysLeft > 0 ? (m.budget - spentBefore) / daysLeft : 0;
+  const leftToday = allowance - spentToday;
+  const planned = m.budget / tripDays;
+  let h;
+  if (after) h = `<p class="mute">Trip finished</p><div class="big">${money0(m.budget - spent)}</div><p>left of your ${money0(m.budget)} budget</p>`;
+  else h = `<p class="mute">${before ? 'Trip starts in ' + dayDiff(t, m.start) + ' days · your daily allowance right now' : 'Day ' + dayN + ' of ' + tripDays + ' · ' + esc(placeOf(t)[1]) + ' · today you can spend'}</p>
+    <div class="big">${money0(before ? allowance : leftToday)}</div>
+    ${before ? `<p>Plan was ${money0(planned)} a day</p>` : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
+    <p>${money0(spentToday)} spent of today's ${money0(allowance)} · plan was ${money0(planned)}</p>`}`;
+  $('budgetHero').innerHTML = h;
+  const avg = dayN > 0 ? spent / dayN : 0;
+  $('figs').innerHTML = [
+    ['Budget left', money0(m.budget - spent), m.budget - spent < 0],
+    ['Spent so far', money0(spent), false],
+    ['Days left', String(daysLeft), false],
+    ['Average a day', dayN > 0 ? money0(avg) : '–', avg > planned]
+  ].map(([l, v, bad]) => `<div><span class="mute">${esc(l)}</span><b class="${bad ? 'bad' : ''}">${esc(v)}</b></div>`).join('');
+  const last = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last.push(ymd(d)); }
+  const dmax = Math.max(planned, ...last.map(d => spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0)), 1);
+  $('days').innerHTML = last.map(d => { const v = spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0);
+    return `<div class="bar"><span>${esc(parseD(d).toLocaleDateString('en-CA', { weekday: 'short', day: 'numeric' }))}</span><div class="t"><i class="${v > planned ? 'over' : ''}" style="width:${v / dmax * 100}%"></i></div><span class="v">${money0(v)}</span></div>`; }).join('');
+  $('who').textContent = `Signed in as ${me()}. ${data.at ? 'Last synced ' + new Date(data.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''} Rates: 1 EUR = ${data.rates.EUR} CAD, 1 MAD = ${data.rates.MAD} CAD (change them on the sheet's Rates tab).`;
+  $('addHint').textContent = `Signed in as ${me()}. Entries save on this phone first and go to the Google Sheet when you have signal.`;
+}
+
+$('settle').addEventListener('click', () => {
+  const bal = balance(view()); if (Math.abs(bal) < 0.01) return;
+  const payer = bal > 0 ? other() : me(), payee = bal > 0 ? me() : other();
+  put({ id: 'p' + Date.now().toString(36), date: today(), amt: Math.abs(bal), cur: 'CAD', rate: 1, cad: Math.abs(bal), cat: 'Payback', paid: payer, for: payee, note: '', by: me() });
+  toast(`Recorded: ${payer} paid ${payee} ${money(Math.abs(bal))}`);
+});
+
+// ---------- routing ----------
+const VIEWS = ['add', 'tally', 'summary', 'budget'];
+function route() {
+  let v = location.hash.slice(1);
+  if (!cfg) v = 'login'; else if (!VIEWS.includes(v)) v = 'add';
+  document.body.classList.toggle('out', !cfg);
+  for (const s of document.querySelectorAll('.view')) s.classList.toggle('on', s.id === 'v-' + v);
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.v === v);
+  const titles = { login: 'Trip money', add: editing ? 'Edit expense' : 'Add expense', tally: 'Tally', summary: 'Summary', budget: 'My budget' };
+  $('title').textContent = titles[v];
+  if (v === 'login' && !$('lUrl').value) $('lUrl').value = ls.get('tm-lasturl', '');
+  render();
+}
+addEventListener('hashchange', route);
+$('lUrl').addEventListener('change', () => ls.set('tm-lasturl', $('lUrl').value.trim()));
+
+// ---------- start ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+resetForm(); route(); sync();
+}
