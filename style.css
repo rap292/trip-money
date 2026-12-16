@@ -90,3 +90,10 @@ nav a{font-size:16px;font-weight:800}
 .conv{font-weight:700;font-size:16px}
 .brand{display:flex;align-items:center;gap:10px}
 .brand img{border-radius:8px;border:2px solid var(--lime)}
+.howto{margin-top:8px}
+.howto summary{cursor:pointer;font-weight:800;color:var(--g);min-height:44px;display:flex;align-items:center;list-style:none}
+.howto summary::before{content:"?";display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--lime);border:2px solid var(--g);margin-right:10px;font-weight:900}
+.howto summary::-webkit-details-marker{display:none}
+.howto h3{font-size:16px;color:var(--g);margin:16px 0 4px}
+.howto ul{margin:0;padding-left:20px}
+.howto li{margin:4px 0;font-size:16px}

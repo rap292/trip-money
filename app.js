@@ -276,6 +276,7 @@ function render() {
   $('days').innerHTML = last.map(d => { const v = spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0);
     return `<div class="bar"><span>${esc(parseD(d).toLocaleDateString('en-CA', { weekday: 'short', day: 'numeric' }))}</span><div class="t"><i class="${v > planned ? 'over' : ''}" style="width:${v / dmax * 100}%"></i></div><span class="v">${money0(v)}</span></div>`; }).join('');
   $('who').textContent = `Signed in as ${me()}. ${data.at ? 'Last synced ' + new Date(data.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''} Rates: 1 EUR = ${data.rates.EUR} CAD, 1 USD = ${data.rates.USD} CAD, 1 MAD = ${data.rates.MAD} CAD (change them on the sheet's Rates tab).`;
+  for (const el of document.querySelectorAll('.howto b')) if (el.textContent.endsWith(' only') && el.textContent !== 'Me only') el.textContent = other() + ' only';
   $('addHint').textContent = `Signed in as ${me()}. Entries save on this phone first and go to the Google Sheet when you have signal.`;
 }
 
