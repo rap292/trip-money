@@ -50,16 +50,16 @@ const CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Groceries', 'Other'];
 
 // ---------- state ----------
 let cfg = ls.get('tm-cfg', null);           // {url, name, pin}
-let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.588, MAD: 0.146, USD: 1.478 }, names: ['Racquelle', 'Brett'], me: null, at: null });
+let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.588, MAD: 0.146, USD: 1.478 }, names: [], me: null, at: null });
 let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
 let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
 let st = {};
 
-const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
+const names = () => data.names && data.names.length ? data.names : [me() || 'Me'];
 const me = () => cfg && cfg.name;
 const who = n => n === me() ? 'Me' : n;
-const whom = n => n === me() ? 'me' : n;   // object form: "Brett paid me"
-const subj = n => n === me() ? 'I' : n;    // subject form: "I paid Brett"   // object form: "Brett paid me"   // show "Me" for whoever is signed in
+const whom = n => n === me() ? 'me' : n;   // object form: "Alex paid me"
+const subj = n => n === me() ? 'I' : n;    // subject form: "I paid Alex"
 const other = () => names().find(n => n !== me()) || '';
 
 function view() {

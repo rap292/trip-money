@@ -31,7 +31,7 @@ Google Sheet "Trip money 2027"  ──  Transactions, People, Rates, Summary
    - Execute as: **Me**
    - Who has access: **Anyone**
 4. Click **Deploy**, then **Authorize access**, and allow it with your Google account. Google warns that the app isn't verified because you wrote it yourself. Click **Advanced > Go to project (unsafe)**.
-5. Copy the **Web app URL**. It ends in `/exec`. This is the connector link. Send it to Brett privately, and don't post it anywhere public.
+5. Copy the **Web app URL**. It ends in `/exec`. This is the connector link. Send it to your travel partner privately, and don't post it anywhere public.
 
 "Anyone" only means the link works without a Google login. Each person still needs their own PIN, and the connector only returns rows that person is part of.
 
@@ -73,8 +73,8 @@ Spend less today and tomorrow's allowance goes up. Spend more and it goes down. 
 
 ## Privacy
 
-- The connector only sends a person the shared rows and the rows they're part of. Brett never receives your personal costs or your budget, and you never receive his.
-- You own the Google Sheet, so the sheet itself shows every row. Don't share the sheet with Brett. He only needs the connector link.
+- The connector only sends a person the shared rows and the rows they're part of. Your partner never receives your personal costs or your budget, and you never receive theirs.
+- You own the Google Sheet, so the sheet itself shows every row. Don't share the sheet with your partner. They only need the connector link.
 - PINs are stored as a one-way hash in the People tab. To reset a PIN, clear that person's **PIN hash** cell. Their next sign-in sets a new one.
 
 ## Changing the connector code later
