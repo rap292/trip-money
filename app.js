@@ -59,6 +59,7 @@ const placeCur = () => ls.get('tm-placecur', {});            // last currency us
 const knownPlaces = () => [...new Set([...view().map(r => r.place).filter(Boolean), ...Object.keys(placeCur())])].sort();
 const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
 const me = () => cfg && cfg.name;
+const who = n => n === me() ? 'Me' : n;   // show "Me" for whoever is signed in
 const other = () => names().find(n => n !== me()) || '';
 
 function view() {
@@ -134,8 +135,8 @@ function drawForm() {
   $('save').textContent = editing ? 'Save changes' : st.kind === 'ref' ? 'Add refund' : 'Add expense';
   seg('cur', 'cur', [['MAD', 'MAD'], ['EUR', 'EUR'], ['USD', 'USD'], ['CAD', 'CAD']]);
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
-  seg('paid', 'paid', names().map(n => [n, n]));
-  seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, n + ' only'])]);
+  seg('paid', 'paid', names().map(n => [n, who(n)]));
+  seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, who(n) + ' only'])]);
   $('placeList').innerHTML = knownPlaces().map(p => `<option value="${esc(p)}">`).join('');
   conv();
 }
@@ -229,15 +230,15 @@ function render() {
   const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}${[...new Set(es.map(e => e.place).filter(Boolean))].map(p => ' · ' + esc(p)).join('')}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
-      ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.paid)} paid ${esc(e.for)} back</span><span class="a">${money(e.cad)}</span></button>`
-      : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(e.paid)} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(e.for)}</span></button>`).join('')}</div>`).join('')
+      ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(who(e.paid))} paid ${esc(who(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
+      : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(who(e.paid))} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(who(e.for))}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary
   const bal = balance(rows), o = other();
   if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; $('settle').classList.add('hide'); }
   else {
-    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes you <em>${money(bal)} CAD</em>` : `You owe ${esc(o)} <em>${money(-bal)} CAD</em>`;
+    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes me <em>${money(bal)} CAD</em>` : `I owe ${esc(o)} <em>${money(-bal)} CAD</em>`;
     $('owe2').textContent = 'In Canadian dollars. Shared costs count as half each, plus anything one of you paid for the other.';
     $('settle').classList.remove('hide');
   }
@@ -309,7 +310,7 @@ $('settle').addEventListener('click', () => {
   const bal = balance(view()); if (Math.abs(bal) < 0.01) return;
   const payer = bal > 0 ? other() : me(), payee = bal > 0 ? me() : other();
   put({ id: 'p' + Date.now().toString(36), date: today(), amt: Math.abs(bal), cur: 'CAD', rate: 1, cad: Math.abs(bal), cat: 'Payback', paid: payer, for: payee, note: '', by: me() });
-  toast(`Recorded: ${payer} paid ${payee} ${money(Math.abs(bal))} CAD`);
+  toast(`Recorded: ${who(payer)} paid ${who(payee)} ${money(Math.abs(bal))} CAD`);
 });
 
 // ---------- routing ----------
