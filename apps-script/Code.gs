@@ -84,6 +84,17 @@ function handle_(req) {
     return { ok: false, error: 'Wrong PIN.' };
   }
   const me = String(ppl.rows[r][pN]).trim();
+  // Each person can change only their own budget and dates.
+  (req.ops || []).forEach(function (op) {
+    if (op.op !== 'me' || !op.me) return;
+    const b = num_(op.me.budget), s = String(op.me.start || ''), en = String(op.me.end || '');
+    const okDate = function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); };
+    if (b > 0) { ppl.sh.getRange(r + 2, pB + 1).setValue(b); ppl.rows[r][pB] = b; }
+    if (okDate(s) && okDate(en) && s <= en) {
+      ppl.sh.getRange(r + 2, pS + 1).setValue(s); ppl.rows[r][pS] = s;
+      ppl.sh.getRange(r + 2, pE + 1).setValue(en); ppl.rows[r][pE] = en;
+    }
+  });
   const names = ppl.rows.map(function (x) { return String(x[pN]).trim(); }).filter(String);
 
   // Transactions

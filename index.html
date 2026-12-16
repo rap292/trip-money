@@ -88,6 +88,17 @@
   <div class="card hero" id="budgetHero"></div>
   <div class="card"><div class="figs" id="figs"></div></div>
   <div class="card"><h2>Your last 7 days</h2><div class="bars" id="days"></div></div>
+  <form class="card" id="meForm" autocomplete="off">
+    <h2>Edit my budget</h2>
+    <p class="mute">Only you can see this. Your daily allowance updates as soon as you save.</p>
+    <label for="mBudget">My trip budget, on the ground (CAD)</label>
+    <input id="mBudget" inputmode="decimal" required>
+    <div class="row">
+      <div><label for="mStart">First day</label><input id="mStart" type="date" required></div>
+      <div><label for="mEnd">Last day</label><input id="mEnd" type="date" required></div>
+    </div>
+    <div class="row"><button type="submit" class="go">Save my budget</button></div>
+  </form>
   <div class="card">
     <h2>This phone</h2>
     <p class="mute" id="who"></p>

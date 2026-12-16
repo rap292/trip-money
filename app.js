@@ -218,7 +218,9 @@ function render() {
   bars('byPlace', grp(e => placeOf(e.date)[1]).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
 
   // My budget
-  const m = data.me || { budget: 0, start: '2027-01-20', end: '2027-02-10' };
+  const pendingMe = outbox.find(o => o.op === 'me');
+  const m = Object.assign({ budget: 0, start: '2027-01-20', end: '2027-02-10' }, data.me || {}, pendingMe ? pendingMe.me : {});
+  if (document.activeElement && !document.activeElement.closest('#meForm')) { $('mBudget').value = m.budget || ''; $('mStart').value = m.start; $('mEnd').value = m.end; }
   const tripDays = dayDiff(m.start, m.end) + 1;
   const before = t < m.start, after = t > m.end;
   const daysLeft = before ? tripDays : after ? 0 : dayDiff(t, m.end) + 1;
@@ -250,6 +252,17 @@ function render() {
   $('who').textContent = `Signed in as ${me()}. ${data.at ? 'Last synced ' + new Date(data.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''} Rates: 1 EUR = ${data.rates.EUR} CAD, 1 MAD = ${data.rates.MAD} CAD (change them on the sheet's Rates tab).`;
   $('addHint').textContent = `Signed in as ${me()}. Entries save on this phone first and go to the Google Sheet when you have signal.`;
 }
+
+$('meForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const budget = parseFloat($('mBudget').value.replace(/[$,\s]/g, ''));
+  const start = $('mStart').value, end = $('mEnd').value;
+  if (!(budget > 0)) { toast('Enter a budget above 0'); return; }
+  if (!start || !end || start > end) { toast('The last day must be after the first day'); return; }
+  $('mBudget').blur();
+  queue({ op: 'me', id: '__me', me: { budget, start, end } });
+  toast('Budget saved');
+});
 
 $('settle').addEventListener('click', () => {
   const bal = balance(view()); if (Math.abs(bal) < 0.01) return;

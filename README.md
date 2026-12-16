@@ -57,7 +57,8 @@ GitHub Pages is free for public repositories. The code holds no data or links, s
 - **Who it's for:** use *Both* for shared costs, which split 50/50. Use *your name only* for personal costs.
 - **Paying back:** on Summary, tap **Record that it's paid back** after you settle up.
 - **Editing:** tap any entry on Tally to change or delete it.
-- **Rates and budget:** change them on the sheet's **Rates** and **People** tabs. New entries use the new rate. Old entries keep the rate they were saved with.
+- **Your budget:** set it on the My budget page under **Edit my budget**. Only you can see it.
+- **Rates:** change them on the sheet's **Rates** tab. New entries use the new rate. Old entries keep the rate they were saved with.
 - **Route changes:** edit the **Places** tab. Each row is the date you arrive somewhere.
 
 ## How the daily budget works
