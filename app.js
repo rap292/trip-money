@@ -57,7 +57,8 @@ let st = {};
 
 const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
 const me = () => cfg && cfg.name;
-const who = n => n === me() ? 'Me' : n;   // show "Me" for whoever is signed in
+const who = n => n === me() ? 'Me' : n;
+const whom = n => n === me() ? 'me' : n;   // object form: "Brett paid me"   // show "Me" for whoever is signed in
 const other = () => names().find(n => n !== me()) || '';
 
 function view() {
@@ -223,18 +224,18 @@ function render() {
   const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
-      ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(who(e.paid))} paid ${esc(who(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
+      ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(who(e.paid))} paid ${esc(whom(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
       : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(who(e.paid))} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(who(e.for))}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary
   const bal = balance(rows), o = other();
-  if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; $('settle').classList.add('hide'); }
+  if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; }
   else {
     $('owe').innerHTML = bal > 0 ? `${esc(o)} owes me <em>${money(bal)} CAD</em>` : `I owe ${esc(o)} <em>${money(-bal)} CAD</em>`;
     $('owe2').textContent = 'In Canadian dollars. Shared costs count as half each, plus anything one of you paid for the other.';
-    $('settle').classList.remove('hide');
   }
+  drawPay(bal);
   const bars = (el, groups) => {
     const max = Math.max(1, ...groups.map(g => Math.abs(g[1])));
     $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${Math.max(0, v) / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
@@ -297,11 +298,28 @@ $('meForm').addEventListener('submit', e => {
   toast('Budget saved');
 });
 
-$('settle').addEventListener('click', () => {
-  const bal = balance(view()); if (Math.abs(bal) < 0.01) return;
-  const payer = bal > 0 ? other() : me(), payee = bal > 0 ? me() : other();
-  put({ id: 'p' + Date.now().toString(36), date: today(), amt: Math.abs(bal), cur: 'CAD', rate: 1, cad: Math.abs(bal), cat: 'Payback', paid: payer, for: payee, note: '', by: me() });
-  toast(`Recorded: ${who(payer)} paid ${who(payee)} ${money(Math.abs(bal))} CAD`);
+// Record a payment between us: any amount, any currency (full or partial payback).
+let pay = { dir: null, cur: 'CAD' };
+function drawPay(bal) {
+  const debtor = bal > 0 ? other() : bal < 0 ? me() : null;
+  if (!pay.chosen || !names().includes(pay.dir)) pay.dir = debtor || me();
+  $('payDir').innerHTML = names().map(n => `<button type="button" data-v="${esc(n)}" aria-pressed="${pay.dir === n}">${esc(who(n))} paid</button>`).join('');
+  $('payCur').innerHTML = ['CAD', 'EUR', 'USD', 'MAD'].map(c => `<button type="button" data-v="${c}" aria-pressed="${pay.cur === c}">${c}</button>`).join('');
+  if (document.activeElement !== $('payAmt') && !$('payAmt').dataset.typed) $('payAmt').value = Math.abs(bal) >= 0.01 && pay.cur === 'CAD' ? Math.abs(bal).toFixed(2) : '';
+  const a = parseFloat($('payAmt').value.replace(',', '.'));
+  $('payConv').textContent = a > 0 ? `${who(pay.dir)} paid ${whom(pay.dir === me() ? other() : me())} ${money(a * (data.rates[pay.cur] || 1))} CAD` + (Math.abs(bal) >= 0.01 ? ` (full debt is ${money(Math.abs(bal))} CAD)` : '') : ' ';
+}
+$('payDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pay.dir = b.dataset.v; pay.chosen = true; drawPay(balance(view())); });
+$('payCur').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pay.cur = b.dataset.v; drawPay(balance(view())); });
+$('payAmt').addEventListener('input', () => { $('payAmt').dataset.typed = '1'; drawPay(balance(view())); });
+$('payForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const amt = parseFloat($('payAmt').value.replace(',', '.'));
+  if (!(amt > 0)) { $('payAmt').focus(); return; }
+  const payer = pay.dir, payee = payer === me() ? other() : me(), rate = data.rates[pay.cur] || 1;
+  put({ id: 'p' + Date.now().toString(36), date: today(), amt, cur: pay.cur, rate, cad: Math.round(amt * rate * 100) / 100, cat: 'Payback', paid: payer, for: payee, note: '', by: me() });
+  toast(`Recorded: ${who(payer)} paid ${whom(payee)} ${money(amt * rate)} CAD`);
+  delete $('payAmt').dataset.typed; $('payAmt').blur(); pay.chosen = false; drawPay(balance(view()));
 });
 
 // ---------- routing ----------

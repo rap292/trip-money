@@ -75,7 +75,7 @@
     <h3>Fixing a mistake</h3>
     <ul><li>Go to <b>Tally</b> and tap the entry to edit or delete it.</li></ul>
     <h3>Settling up</h3>
-    <ul><li><b>Summary</b> shows who owes whom in CAD. After you pay each other back, tap <b>Record that it's paid back</b>.</li></ul>
+    <ul><li><b>Summary</b> shows who owes whom in CAD. When one of you pays the other back, enter it under <b>Record a payment</b>. It can be the full amount or just part of it, in any currency.</li></ul>
     <h3>Your budget</h3>
     <ul>
       <li><b>My budget</b> is private to you. "Today you can spend" is your budget left divided by the days left, so it goes up when you spend less and down when you spend more.</li>
@@ -105,7 +105,17 @@
     <h2>Who owes whom</h2>
     <p class="owe" id="owe">All square</p>
     <p class="mute" id="owe2"></p>
-    <button type="button" id="settle" class="hide">Record that it's paid back</button>
+    <form id="payForm" autocomplete="off">
+      <h3 class="payh">Record a payment</h3>
+      <label>Who paid</label>
+      <div class="seg" id="payDir"></div>
+      <div class="row">
+        <div class="wide"><label for="payAmt">Amount</label><input id="payAmt" inputmode="decimal" placeholder="0"></div>
+        <div><label>Currency</label><div class="seg" id="payCur"></div></div>
+      </div>
+      <p class="mute" id="payConv">&nbsp;</p>
+      <div class="row"><button type="submit" class="go">Record payment</button></div>
+    </form>
   </div>
   <div class="card"><h2>Your spending by category</h2><div class="bars" id="byCat"></div></div>
   <p class="mute pad">Your share in CAD: half of shared costs plus your own costs, the same numbers your budget uses.</p>
