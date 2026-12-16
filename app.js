@@ -235,8 +235,8 @@ function render() {
   if (after) h = `<p class="mute">Trip finished</p><div class="big">${money0(m.budget - spent)}</div><p>left of your ${money0(m.budget)} budget</p>`;
   else h = `<p class="mute">${before ? 'Trip starts in ' + dayDiff(t, m.start) + ' days · your daily allowance right now' : 'Day ' + dayN + ' of ' + tripDays + ' · ' + esc(placeOf(t)[1]) + ' · today you can spend'}</p>
     <div class="big">${money0(before ? allowance : leftToday)}</div>
-    ${before ? `<p>Plan was ${money0(planned)} a day</p>` : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
-    <p>${money0(spentToday)} spent of today's ${money0(allowance)} · plan was ${money0(planned)}</p>`}`;
+    ${before ? '' : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
+    <p>${money0(spentToday)} spent of today's ${money0(allowance)}</p>`}`;
   $('budgetHero').innerHTML = h;
   const avg = dayN > 0 ? spent / dayN : 0;
   $('figs').innerHTML = [
