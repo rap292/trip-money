@@ -1,7 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#00463c"/>
-  <rect x="166" y="166" width="190" height="112" rx="16" fill="#e6f5c8" transform="rotate(-6 261 222)"/>
-  <text x="261" y="250" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="84" fill="#00463c" transform="rotate(-6 261 222)">$</text>
-  <path d="M170 316 C172 290 196 280 214 292 C226 300 222 312 212 314 Z" fill="#e6f5c8"/>
-  <path d="M96 318 L330 300 C380 296 410 286 430 268 C446 254 466 272 454 290 C424 334 384 356 320 364 L96 380 Z" fill="#e6f5c8"/>
+  <g transform="translate(0 14)"><!-- cash: back bill -->
+  <g transform="rotate(9 266 215)">
+    <rect x="156" y="150" width="220" height="118" rx="14" fill="#c9e6a0" stroke="#06140f" stroke-width="7"/>
+  </g>
+  <!-- cash: front bill -->
+  <g transform="rotate(-7 260 225)">
+    <rect x="148" y="166" width="224" height="120" rx="14" fill="#e6f5c8" stroke="#06140f" stroke-width="7"/>
+    <rect x="166" y="182" width="188" height="88" rx="8" fill="none" stroke="#00695a" stroke-width="5"/>
+    <circle cx="260" cy="226" r="32" fill="#ffffff" stroke="#00695a" stroke-width="5"/>
+    <text x="260" y="244" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="50" fill="#00463c">$</text>
+  </g>
+  </g>
+  <!-- sleeve -->
+  <rect x="78" y="312" width="80" height="86" rx="12" fill="#ff6f59" stroke="#06140f" stroke-width="7"/>
+  <!-- hand, palm up -->
+  <path d="M152 322 L330 300 C372 296 402 292 422 276 C438 264 456 282 444 298 C420 332 384 352 330 362 L152 390 Z"
+        fill="#f3c6a0" stroke="#06140f" stroke-width="7" stroke-linejoin="round"/>
+  <!-- thumb -->
+  <path d="M196 318 C198 288 224 278 244 290 C258 299 252 314 238 318 Z" fill="#f3c6a0" stroke="#06140f" stroke-width="7" stroke-linejoin="round"/>
+  <!-- finger lines -->
+  <path d="M338 330 C370 326 396 318 424 298 M340 346 C368 342 392 334 414 320" fill="none" stroke="#06140f" stroke-width="5" stroke-linecap="round"/>
 </svg>
