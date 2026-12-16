@@ -204,8 +204,8 @@ function render() {
   const bal = balance(rows), o = other();
   if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; $('settle').classList.add('hide'); }
   else {
-    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes you <em>${money(bal)}</em>` : `You owe ${esc(o)} <em>${money(-bal)}</em>`;
-    $('owe2').textContent = 'Shared costs count as half each, plus anything one of you paid for the other.';
+    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes you <em>${money(bal)} CAD</em>` : `You owe ${esc(o)} <em>${money(-bal)} CAD</em>`;
+    $('owe2').textContent = 'In Canadian dollars. Shared costs count as half each, plus anything one of you paid for the other.';
     $('settle').classList.remove('hide');
   }
   const bars = (el, groups) => {
@@ -274,7 +274,7 @@ $('settle').addEventListener('click', () => {
   const bal = balance(view()); if (Math.abs(bal) < 0.01) return;
   const payer = bal > 0 ? other() : me(), payee = bal > 0 ? me() : other();
   put({ id: 'p' + Date.now().toString(36), date: today(), amt: Math.abs(bal), cur: 'CAD', rate: 1, cad: Math.abs(bal), cat: 'Payback', paid: payer, for: payee, note: '', by: me() });
-  toast(`Recorded: ${payer} paid ${payee} ${money(Math.abs(bal))}`);
+  toast(`Recorded: ${payer} paid ${payee} ${money(Math.abs(bal))} CAD`);
 });
 
 // ---------- routing ----------
