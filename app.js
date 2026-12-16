@@ -55,8 +55,6 @@ let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
 let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
 let st = {};
 
-const placeCur = () => ls.get('tm-placecur', {});            // last currency used in each place
-const knownPlaces = () => [...new Set([...view().map(r => r.place).filter(Boolean), ...Object.keys(placeCur())])].sort();
 const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
 const me = () => cfg && cfg.name;
 const who = n => n === me() ? 'Me' : n;   // show "Me" for whoever is signed in
@@ -137,7 +135,6 @@ function drawForm() {
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
   seg('paid', 'paid', names().map(n => [n, who(n)]));
   seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, who(n) + ' only'])]);
-  $('placeList').innerHTML = knownPlaces().map(p => `<option value="${esc(p)}">`).join('');
   conv();
 }
 function conv() {
@@ -147,14 +144,12 @@ function conv() {
 }
 for (const k of ['kind', 'cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
 $('amt').addEventListener('input', conv);
-$('place').addEventListener('change', () => { const c = placeCur()[$('place').value.trim()]; if (c) { st.cur = c; drawForm(); } });
 
 function resetForm() {
   editing = null; const t = today();
   $('date').value = t;
-  const lastPlace = ls.get('tm-lastplace', '');
-  st = { kind: 'exp', cur: placeCur()[lastPlace] || ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
-  $('amt').value = ''; $('note').value = ''; $('place').value = lastPlace;
+  st = { kind: 'exp', cur: ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
+  $('amt').value = ''; $('note').value = '';
   $('save').textContent = 'Add expense';
   $('cancel').classList.add('hide'); $('del').classList.add('hide');
   drawForm();
@@ -170,10 +165,8 @@ $('f').addEventListener('submit', e => {
   const row = {
     id: editing || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
     date: $('date').value, amt, cur: st.cur, rate, cad: Math.round(amt * rate * 100) / 100,
-    cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me(),
-    place: $('place').value.trim().slice(0, 40)
+    cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me()
   };
-  if (row.place) { const pc = placeCur(); pc[row.place] = row.cur; ls.set('tm-placecur', pc); ls.set('tm-lastplace', row.place); }
   ls.set('tm-lastcur', row.cur);
   put(row);
   toast(editing ? 'Saved changes' : (amt < 0 ? 'Refund added ' : 'Added ') + money(Math.abs(row.cad)));
@@ -189,7 +182,7 @@ $('del').addEventListener('click', () => {
 function edit(id) {
   const x = view().find(y => y.id === id); if (!x) return;
   editing = id; st = { kind: x.amt < 0 ? 'ref' : 'exp', cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
-  $('amt').value = Math.abs(x.amt); $('date').value = x.date; $('note').value = x.note || ''; $('place').value = x.place || '';
+  $('amt').value = Math.abs(x.amt); $('date').value = x.date; $('note').value = x.note || '';
   $('cancel').classList.remove('hide'); $('del').classList.remove('hide');
   drawForm(); location.hash = '#add';
 }
@@ -229,7 +222,7 @@ function render() {
   const days = {}; for (const r of shown) (days[r.date] = days[r.date] || []).push(r);
   const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
-    `<div class="day"><h3><span>${esc(fmtD(d))}${[...new Set(es.map(e => e.place).filter(Boolean))].map(p => ' · ' + esc(p)).join('')}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
+    `<div class="day"><h3><span>${esc(fmtD(d))}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
       ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(who(e.paid))} paid ${esc(who(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
       : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(who(e.paid))} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(who(e.for))}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
@@ -248,9 +241,6 @@ function render() {
   };
   const grp = f => { const m = {}; for (const e of spend) { const v = share(e); if (v) m[f(e)] = (m[f(e)] || 0) + v; } return Object.entries(m).filter(g => Math.abs(g[1]) >= 0.005); };
   bars('byCat', grp(e => e.cat).sort((a, b) => b[1] - a[1]));
-  const firstSeen = {}; for (const e of [...spend].sort((a, b) => a.date.localeCompare(b.date))) { const k = e.place || 'No place'; if (!(k in firstSeen)) firstSeen[k] = e.date; }
-  $('byPlace').closest('.card').classList.toggle('hide', !spend.some(e => e.place));
-  bars('byPlace', grp(e => e.place || 'No place').sort((a, b) => firstSeen[a[0]].localeCompare(firstSeen[b[0]])));
 
   // My budget
   const pendingMe = outbox.find(o => o.op === 'me');

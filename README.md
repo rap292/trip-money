@@ -2,9 +2,9 @@
 
 A free phone app for tracking and splitting trip spending between two people. It works offline and saves everything to a Google Sheet.
 
-- **Add:** log an amount in MAD, EUR, USD or CAD. It converts to CAD. Adding where you are is optional; the app remembers your last place and its currency.
+- **Add:** log an amount in MAD, EUR, USD or CAD. It converts to CAD and remembers the last currency you used.
 - **Tally:** every shared expense plus your own, grouped by day.
-- **Summary:** who owes whom, and spending by category (and by place, if you add places).
+- **Summary:** who owes whom, and your spending by category.
 - **My budget:** private to whoever is signed in. Shows how much you can spend today, which goes up or down with your spending.
 
 Hosting is free (GitHub Pages and Google Apps Script). There are no accounts to pay for.
