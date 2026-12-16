@@ -66,3 +66,25 @@ body.out nav{display:none}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--lime);color:var(--g);border:2px solid var(--g);font-weight:600;padding:6px 6px 6px 16px;border-radius:12px;display:none;align-items:center;gap:12px;z-index:9;max-width:92vw}
 #toast button{color:var(--g);border-color:var(--g);min-height:36px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* stronger text */
+:root{--ink:#06140f;--mute:#2c443d}
+body{font-size:17px}
+h1{font-size:24px;font-weight:800}
+h2{font-size:20px;font-weight:800;color:var(--g)}
+label{font-size:14px;font-weight:700;color:var(--ink)}
+.mute{font-size:15px;color:var(--mute)}
+button{font-weight:600;font-size:16px}
+.ex{font-size:16px;font-weight:600}
+.ex .a{font-weight:800;color:var(--g)}
+.ex .m{font-size:14px;font-weight:500;color:var(--mute)}
+.day h3{font-size:15px;font-weight:800;color:var(--g)}
+.owe{font-size:30px;font-weight:800}
+.owe em{color:var(--coral);font-weight:900}
+.bar{font-weight:600}
+.bar .v{font-weight:800}
+.big{font-size:60px;font-weight:900}
+.figs .mute{font-weight:600}
+.figs b{font-size:28px;font-weight:900;color:var(--g)}
+.hero p{font-weight:600}
+nav a{font-size:16px;font-weight:800}
+.conv{font-weight:700;font-size:16px}
