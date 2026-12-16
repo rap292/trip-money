@@ -1,6 +1,6 @@
 {
-  "name": "Trip money",
-  "short_name": "Trip money",
+  "name": "Money Plz",
+  "short_name": "Money Plz",
   "start_url": "./#add",
   "scope": "./",
   "display": "standalone",

@@ -1,5 +1,5 @@
 /**
- * Trip money: Google Sheets connector.
+ * Money Plz: Google Sheets connector.
  *
  * Paste this into the Google Sheet with Extensions > Apps Script, then
  * Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
@@ -13,7 +13,7 @@
 const TX_COLS = ['ID', 'Date', 'Amount', 'Currency', 'Rate', 'CAD', 'Category', 'Paid by', 'For', 'Note', 'Added by'];
 
 function doGet() {
-  return out_({ ok: true, msg: 'Trip money connector is running.' });
+  return out_({ ok: true, msg: 'Money Plz connector is running.' });
 }
 
 function doPost(e) {

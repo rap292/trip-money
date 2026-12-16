@@ -1,4 +1,4 @@
-# Trip money
+# Money Plz
 
 A free phone app for tracking and splitting trip spending between two people. It works offline and saves everything to a Google Sheet.
 

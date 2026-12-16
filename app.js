@@ -311,7 +311,7 @@ function route() {
   document.body.classList.toggle('out', !cfg);
   for (const s of document.querySelectorAll('.view')) s.classList.toggle('on', s.id === 'v-' + v);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.v === v);
-  const titles = { login: 'Trip money', add: editing ? 'Edit expense' : 'Add expense', tally: 'Tally', summary: 'Summary', budget: 'My budget' };
+  const titles = { login: 'Money Plz', add: editing ? 'Edit expense' : 'Add expense', tally: 'Tally', summary: 'Summary', budget: 'My budget' };
   $('title').textContent = titles[v];
   if (v === 'login' && !$('lUrl').value) $('lUrl').value = ls.get('tm-lasturl', '');
   render();
