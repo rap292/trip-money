@@ -155,8 +155,9 @@ function handle_(req) {
   const rates = { CAD: 1 };
   const rt = table_('Rates');
   rt.rows.forEach(function (x) { if (x[0]) rates[String(x[0]).trim()] = num_(x[1]); });
-  // Add any currency the app offers that the Rates tab is missing (mid-market, Dec 15 2026).
-  const DEFAULT_RATES = { EUR: 1.549, MAD: 0.142, USD: 1.442 };
+  // Add any currency the app offers that the Rates tab is missing
+  // (Dec 15 2026 mid-market plus a 2.5% card foreign-transaction fee).
+  const DEFAULT_RATES = { EUR: 1.588, MAD: 0.146, USD: 1.478 };
   Object.keys(DEFAULT_RATES).forEach(function (k) {
     if (!rates[k]) { rt.sh.appendRow([k, DEFAULT_RATES[k]]); rates[k] = DEFAULT_RATES[k]; }
   });

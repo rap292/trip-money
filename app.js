@@ -24,7 +24,7 @@ const CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Groceries', 'Other'];
 
 // ---------- state ----------
 let cfg = ls.get('tm-cfg', null);           // {url, name, pin}
-let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142, USD: 1.442 }, names: ['Racquelle', 'Brett'], me: null, at: null });
+let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.588, MAD: 0.146, USD: 1.478 }, names: ['Racquelle', 'Brett'], me: null, at: null });
 let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
 let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
 let st = {};
@@ -104,6 +104,8 @@ function seg(el, key, opts) {
   $(el).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('');
 }
 function drawForm() {
+  seg('kind', 'kind', [['exp', 'Expense'], ['ref', 'Refund']]);
+  $('save').textContent = editing ? 'Save changes' : st.kind === 'ref' ? 'Add refund' : 'Add expense';
   seg('cur', 'cur', [['MAD', 'MAD'], ['EUR', 'EUR'], ['USD', 'USD'], ['CAD', 'CAD']]);
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
   seg('paid', 'paid', names().map(n => [n, n]));
@@ -116,7 +118,7 @@ function conv() {
   const r = data.rates[st.cur] || 1;
   $('conv').textContent = a > 0 && st.cur !== 'CAD' ? '≈ ' + money(a * r) + ' CAD' : ' ';
 }
-for (const k of ['cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
+for (const k of ['kind', 'cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
 $('amt').addEventListener('input', conv);
 $('place').addEventListener('change', () => { const c = placeCur()[$('place').value.trim()]; if (c) { st.cur = c; drawForm(); } });
 
@@ -124,7 +126,7 @@ function resetForm() {
   editing = null; const t = today();
   $('date').value = t;
   const lastPlace = ls.get('tm-lastplace', '');
-  st = { cur: placeCur()[lastPlace] || ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
+  st = { kind: 'exp', cur: placeCur()[lastPlace] || ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
   $('amt').value = ''; $('note').value = ''; $('place').value = lastPlace;
   $('save').textContent = 'Add expense';
   $('cancel').classList.add('hide'); $('del').classList.add('hide');
@@ -132,8 +134,9 @@ function resetForm() {
 }
 $('f').addEventListener('submit', e => {
   e.preventDefault();
-  const amt = parseFloat($('amt').value.replace(',', '.'));
-  if (!(amt > 0)) { $('amt').focus(); return; }
+  const amt0 = Math.abs(parseFloat($('amt').value.replace(',', '.')));
+  if (!(amt0 > 0)) { $('amt').focus(); return; }
+  const amt = st.kind === 'ref' ? -amt0 : amt0;
   if (st.paid !== me() && st.for !== me() && st.for !== 'Both') { toast('You can only log costs you paid or that are for you'); return; }
   const old = editing ? view().find(x => x.id === editing) : null;
   const rate = old && old.cur === st.cur ? old.rate : (data.rates[st.cur] || 1);
@@ -146,7 +149,7 @@ $('f').addEventListener('submit', e => {
   if (row.place) { const pc = placeCur(); pc[row.place] = row.cur; ls.set('tm-placecur', pc); ls.set('tm-lastplace', row.place); }
   ls.set('tm-lastcur', row.cur);
   put(row);
-  toast(editing ? 'Saved changes' : 'Added ' + money(row.cad));
+  toast(editing ? 'Saved changes' : (amt < 0 ? 'Refund added ' : 'Added ') + money(Math.abs(row.cad)));
   const wasEditing = editing; resetForm();
   if (wasEditing) location.hash = '#tally';
 });
@@ -158,9 +161,8 @@ $('del').addEventListener('click', () => {
 });
 function edit(id) {
   const x = view().find(y => y.id === id); if (!x) return;
-  editing = id; st = { cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
-  $('amt').value = x.amt; $('date').value = x.date; $('note').value = x.note || ''; $('place').value = x.place || '';
-  $('save').textContent = 'Save changes';
+  editing = id; st = { kind: x.amt < 0 ? 'ref' : 'exp', cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
+  $('amt').value = Math.abs(x.amt); $('date').value = x.date; $('note').value = x.note || ''; $('place').value = x.place || '';
   $('cancel').classList.remove('hide'); $('del').classList.remove('hide');
   drawForm(); location.hash = '#add';
 }
@@ -202,7 +204,7 @@ function render() {
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}${[...new Set(es.map(e => e.place).filter(Boolean))].map(p => ' · ' + esc(p)).join('')}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
       ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.paid)} paid ${esc(e.for)} back</span><span class="a">${money(e.cad)}</span></button>`
-      : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(e.paid)} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(e.for)}</span></button>`).join('')}</div>`).join('')
+      : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(e.paid)} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(e.for)}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary
@@ -214,10 +216,10 @@ function render() {
     $('settle').classList.remove('hide');
   }
   const bars = (el, groups) => {
-    const max = Math.max(1, ...groups.map(g => g[1]));
-    $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
+    const max = Math.max(1, ...groups.map(g => Math.abs(g[1])));
+    $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${Math.max(0, v) / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
   };
-  const grp = f => { const m = {}; for (const e of spend) m[f(e)] = (m[f(e)] || 0) + e.cad; return Object.entries(m); };
+  const grp = f => { const m = {}; for (const e of spend) { const v = share(e); if (v) m[f(e)] = (m[f(e)] || 0) + v; } return Object.entries(m).filter(g => Math.abs(g[1]) >= 0.005); };
   bars('byCat', grp(e => e.cat).sort((a, b) => b[1] - a[1]));
   const firstSeen = {}; for (const e of [...spend].sort((a, b) => a.date.localeCompare(b.date))) { const k = e.place || 'No place'; if (!(k in firstSeen)) firstSeen[k] = e.date; }
   $('byPlace').closest('.card').classList.toggle('hide', !spend.some(e => e.place));
@@ -244,7 +246,8 @@ function render() {
     ${before ? '' : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
     <p>${money0(spentToday)} spent of today's ${money0(allowance)}</p>`}`;
   $('budgetHero').innerHTML = h;
-  const avg = dayN > 0 ? spent / dayN : 0;
+  const spentInTrip = spend.filter(r => r.date >= m.start && r.date <= t).reduce((s, r) => s + share(r), 0);
+  const avg = dayN > 0 ? spentInTrip / dayN : 0;
   $('figs').innerHTML = [
     ['Budget left', money0(m.budget - spent), m.budget - spent < 0],
     ['Spent so far', money0(spent), false],

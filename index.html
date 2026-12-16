@@ -41,6 +41,7 @@
 <!-- Add -->
 <section id="v-add" class="view">
   <form id="f" autocomplete="off" class="card hero">
+    <div class="seg" id="kind"></div>
     <label for="amt">Amount</label>
     <input id="amt" inputmode="decimal" placeholder="0" required>
     <div class="seg" id="cur"></div>
@@ -81,9 +82,9 @@
     <p class="mute" id="owe2"></p>
     <button type="button" id="settle" class="hide">Record that it's paid back</button>
   </div>
-  <div class="card"><h2>By category</h2><div class="bars" id="byCat"></div></div>
-  <div class="card"><h2>By place</h2><div class="bars" id="byPlace"></div></div>
-  <p class="mute pad">Totals show shared costs plus your own, in CAD. Your partner's personal costs aren't included.</p>
+  <div class="card"><h2>Your spending by category</h2><div class="bars" id="byCat"></div></div>
+  <div class="card"><h2>Your spending by place</h2><div class="bars" id="byPlace"></div></div>
+  <p class="mute pad">Your share in CAD: half of shared costs plus your own costs, the same numbers your budget uses.</p>
 </section>
 
 <!-- My budget -->

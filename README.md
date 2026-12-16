@@ -56,9 +56,11 @@ GitHub Pages is free for public repositories. The code holds no data or links, s
 - Open the app from the home screen. It works with no signal and syncs when it can. The button at the top shows how many entries are waiting.
 - **Who it's for:** use *Both* for shared costs, which split 50/50. Use *your name only* for personal costs.
 - **Paying back:** on Summary, tap **Record that it's paid back** after you settle up.
+- **Refunds:** tap **Refund** at the top of the Add page. It takes the amount off your spending.
+- **Cash:** log what you buy with cash, not the ATM withdrawal itself, or it counts twice. Log ATM fees under Other.
 - **Editing:** tap any entry on Tally to change or delete it.
 - **Your budget:** set it on the My budget page under **Edit my budget**. Only you can see it.
-- **Rates:** change them on the sheet's **Rates** tab. New entries use the new rate. Old entries keep the rate they were saved with.
+- **Rates:** change them on the sheet's **Rates** tab. Include your card's foreign-transaction fee (most Canadian cards charge 2.5%), so mid-market × 1.025. New entries use the new rate. Old entries keep the rate they were saved with.
 
 ## How the daily budget works
 
