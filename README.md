@@ -46,14 +46,15 @@ GitHub Pages is free for public repositories. The code holds no data or links, s
 ### 3. Install it on both phones
 
 1. Open `https://rap292.github.io/trip-money/` on your phone while online.
+   - **Android:** use Chrome, tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
    - **iPhone:** use Safari, tap **Share > Add to Home Screen**.
-   - **Android:** use Chrome, tap the menu, then **Install app** or **Add to Home screen**.
 2. Open it from the home screen. Paste the connector link, type your name exactly as it is on the People tab, and choose a PIN. Your first sign-in sets your PIN.
 3. Test offline before you fly: turn on airplane mode, add an expense, then turn airplane mode off. The top button should go from "1 waiting" to "Synced", and the row should show up in the sheet. Delete it afterward.
 
 ## Everyday use
 
 - Open the app from the home screen. It works with no signal and syncs when it can. The button at the top shows how many entries are waiting.
+- **Android:** entries added offline also go up in the background as soon as the phone has signal again, even with the app closed. (iPhone can't do this; open the app on wifi instead.)
 - **Who it's for:** use *Both* for shared costs, which split 50/50. Use *your name only* for personal costs.
 - **Paying back:** on Summary, tap **Record that it's paid back** after you settle up.
 - **Refunds:** tap **Refund** at the top of the Add page. It takes the amount off your spending.

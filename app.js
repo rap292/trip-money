@@ -14,6 +14,32 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
+// IndexedDB copy of the outbox and sign-in, so the service worker can sync in the background (Android).
+const idb = (() => {
+  let p;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('trip-money', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('kv', mode); const q = fn(t.objectStore('kv'));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+  }));
+  return {
+    get: k => tx('readonly', s => s.get(k)).catch(() => undefined),
+    set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => {}),
+    del: k => tx('readwrite', s => s.delete(k)).catch(() => {})
+  };
+})();
+function saveOutbox() {
+  ls.set('tm-outbox', outbox);
+  idb.set('outbox', outbox);
+  if (outbox.length && navigator.serviceWorker && 'SyncManager' in window) {
+    navigator.serviceWorker.ready.then(r => r.sync.register('tm-sync')).catch(() => {});
+  }
+}
+
 async function sha(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -51,7 +77,7 @@ async function sync() {
     const res = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ name: cfg.name, pin: cfg.pin, ops }) });
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || 'Sync failed');
-    outbox = outbox.slice(ops.length); ls.set('tm-outbox', outbox);
+    outbox = outbox.slice(ops.length); saveOutbox();
     data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data); lastErr = '';
   } catch (e) { lastErr = String(e.message || e); }
@@ -65,7 +91,7 @@ function status() {
 }
 function queue(o) {
   outbox = outbox.filter(x => (x.op === 'put' ? x.row.id : x.id) !== (o.op === 'put' ? o.row.id : o.id));
-  outbox.push(o); ls.set('tm-outbox', outbox); render(); sync();
+  outbox.push(o); saveOutbox(); render(); sync();
 }
 const put = row => queue({ op: 'put', row });
 const del = id => queue({ op: 'del', id });
@@ -87,7 +113,7 @@ $('loginForm').addEventListener('submit', async e => {
     const res = await fetch(url, { method: 'POST', body: JSON.stringify({ name, pin, ops: [] }) });
     const j = await res.json();
     if (!j.ok) { $('lErr').textContent = j.error; return; }
-    cfg = { url, name: j.me.name, pin }; ls.set('tm-cfg', cfg);
+    cfg = { url, name: j.me.name, pin }; ls.set('tm-cfg', cfg); idb.set('cfg', cfg);
     data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data);
     resetForm(); location.hash = '#add'; route();
@@ -95,7 +121,7 @@ $('loginForm').addEventListener('submit', async e => {
 });
 $('signout').addEventListener('click', () => {
   if (outbox.length && $('signout').dataset.sure !== '1') { $('signout').dataset.sure = '1'; $('signout').textContent = outbox.length + ' unsynced. Tap again to sign out anyway'; return; }
-  ls.del('tm-cfg'); ls.del('tm-data'); ls.del('tm-outbox');
+  ls.del('tm-cfg'); ls.del('tm-data'); ls.del('tm-outbox'); idb.del('cfg'); idb.del('outbox');
   cfg = null; outbox = []; location.hash = ''; route();
 });
 
@@ -304,5 +330,12 @@ $('lUrl').addEventListener('change', () => ls.set('tm-lasturl', $('lUrl').value.
 
 // ---------- start ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-resetForm(); route(); sync();
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', () => { idb.get('outbox').then(o => { if (Array.isArray(o)) { outbox = o; ls.set('tm-outbox', outbox); } sync(); }); });
+resetForm(); route();
+// The service worker may have sent some entries in the background: trust its copy of the outbox.
+idb.get('outbox').then(o => {
+  if (Array.isArray(o) && o.length < outbox.length) { outbox = o; ls.set('tm-outbox', outbox); }
+  if (cfg) idb.set('cfg', cfg);
+  render(); sync();
+});
 }
