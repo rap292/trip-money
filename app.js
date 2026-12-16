@@ -220,7 +220,7 @@ function render() {
   // My budget
   const pendingMe = outbox.find(o => o.op === 'me');
   const m = Object.assign({ budget: 0, start: '2027-01-20', end: '2027-02-10' }, data.me || {}, pendingMe ? pendingMe.me : {});
-  if (document.activeElement && !document.activeElement.closest('#meForm')) { $('mBudget').value = m.budget || ''; $('mStart').value = m.start; $('mEnd').value = m.end; }
+  if (document.activeElement && !document.activeElement.closest('#meForm')) { $('mBudget').value = m.budget || ''; $('mStart').value = m.start; $('mEnd').value = m.end; perDay(); }
   const tripDays = dayDiff(m.start, m.end) + 1;
   const before = t < m.start, after = t > m.end;
   const daysLeft = before ? tripDays : after ? 0 : dayDiff(t, m.end) + 1;
@@ -253,6 +253,12 @@ function render() {
   $('addHint').textContent = `Signed in as ${me()}. Entries save on this phone first and go to the Google Sheet when you have signal.`;
 }
 
+function perDay() {
+  const b = parseFloat($('mBudget').value.replace(/[$,\s]/g, '')), s = $('mStart').value, e = $('mEnd').value;
+  const n = s && e && s <= e ? dayDiff(s, e) + 1 : 0;
+  $('mPer').textContent = b > 0 && n ? `That's ${money0(b / n)} a day over ${n} days. Your daily allowance starts there, then moves up or down with your spending.` : '';
+}
+for (const id of ['mBudget', 'mStart', 'mEnd']) $(id).addEventListener('input', perDay);
 $('meForm').addEventListener('submit', e => {
   e.preventDefault();
   const budget = parseFloat($('mBudget').value.replace(/[$,\s]/g, ''));
