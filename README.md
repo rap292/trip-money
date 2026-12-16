@@ -2,9 +2,9 @@
 
 A free phone app for tracking and splitting trip spending between two people. It works offline and saves everything to a Google Sheet.
 
-- **Add:** log an amount in MAD, EUR, USD or CAD. It converts to CAD and picks the city and currency from your route by date.
+- **Add:** log an amount in MAD, EUR, USD or CAD. It converts to CAD. Adding where you are is optional; the app remembers your last place and its currency.
 - **Tally:** every shared expense plus your own, grouped by day.
-- **Summary:** who owes whom, and spending by category and by place.
+- **Summary:** who owes whom, and spending by category (and by place, if you add places).
 - **My budget:** private to whoever is signed in. Shows how much you can spend today, which goes up or down with your spending.
 
 Hosting is free (GitHub Pages and Google Apps Script). There are no accounts to pay for.
@@ -18,7 +18,7 @@ Phone app (GitHub Pages)  ──  saves on the phone first, works offline
 Connector (Google Apps Script, runs as you)  ──  checks the PIN, returns only rows you may see
         │
         ▼
-Google Sheet "Trip money 2027"  ──  Transactions, People, Rates, Places, Summary
+Google Sheet "Trip money 2027"  ──  Transactions, People, Rates, Summary
 ```
 
 ## Setup (about 15 minutes, once)
@@ -59,7 +59,6 @@ GitHub Pages is free for public repositories. The code holds no data or links, s
 - **Editing:** tap any entry on Tally to change or delete it.
 - **Your budget:** set it on the My budget page under **Edit my budget**. Only you can see it.
 - **Rates:** change them on the sheet's **Rates** tab. New entries use the new rate. Old entries keep the rate they were saved with.
-- **Route changes:** edit the **Places** tab. Each row is the date you arrive somewhere.
 
 ## How the daily budget works
 

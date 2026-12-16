@@ -20,17 +20,17 @@ async function sha(s) {
 }
 
 // ---------- defaults (replaced by the sheet after the first sync) ----------
-const DEF_PLACES = [['2026-12-01', 'Before the trip', 'CAD'], ['2027-01-20', 'Marrakech', 'MAD'], ['2027-01-22', 'Rabat & Casablanca', 'MAD'], ['2027-01-23', 'Fez', 'MAD'], ['2027-01-24', 'Chefchaouen', 'MAD'], ['2027-01-25', 'Tangier', 'MAD'], ['2027-01-26', 'Seville', 'EUR'], ['2027-01-29', 'Lagos', 'EUR'], ['2027-01-31', 'Lisbon', 'EUR'], ['2027-02-02', 'Sintra', 'EUR'], ['2027-02-03', 'Porto', 'EUR'], ['2027-02-06', 'Santiago', 'EUR'], ['2027-02-07', 'Oviedo', 'EUR'], ['2027-02-09', 'Paris', 'EUR'], ['2027-02-11', 'After the trip', 'CAD']];
 const CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Groceries', 'Other'];
 
 // ---------- state ----------
 let cfg = ls.get('tm-cfg', null);           // {url, name, pin}
-let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142, USD: 1.442 }, places: DEF_PLACES, names: ['Racquelle', 'Brett'], me: null, at: null });
+let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142, USD: 1.442 }, names: ['Racquelle', 'Brett'], me: null, at: null });
 let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
 let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
 let st = {};
 
-const placeOf = d => { let p = data.places[0] || ['', '—', 'CAD']; for (const x of data.places) if (d >= x[0]) p = x; return p; };
+const placeCur = () => ls.get('tm-placecur', {});            // last currency used in each place
+const knownPlaces = () => [...new Set([...view().map(r => r.place).filter(Boolean), ...Object.keys(placeCur())])].sort();
 const names = () => data.names && data.names.length ? data.names : ['Racquelle', 'Brett'];
 const me = () => cfg && cfg.name;
 const other = () => names().find(n => n !== me()) || '';
@@ -52,7 +52,7 @@ async function sync() {
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || 'Sync failed');
     outbox = outbox.slice(ops.length); ls.set('tm-outbox', outbox);
-    data = { rows: j.rows, rates: j.rates, places: j.places.length ? j.places : DEF_PLACES, names: j.names, me: j.me, at: j.at };
+    data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data); lastErr = '';
   } catch (e) { lastErr = String(e.message || e); }
   syncing = false; render();
@@ -88,7 +88,7 @@ $('loginForm').addEventListener('submit', async e => {
     const j = await res.json();
     if (!j.ok) { $('lErr').textContent = j.error; return; }
     cfg = { url, name: j.me.name, pin }; ls.set('tm-cfg', cfg);
-    data = { rows: j.rows, rates: j.rates, places: j.places.length ? j.places : DEF_PLACES, names: j.names, me: j.me, at: j.at };
+    data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data);
     resetForm(); location.hash = '#add'; route();
   } catch (err) { $('lErr').textContent = 'Could not reach the connector. Check the link and that you are online.'; }
@@ -108,6 +108,7 @@ function drawForm() {
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
   seg('paid', 'paid', names().map(n => [n, n]));
   seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, n + ' only'])]);
+  $('placeList').innerHTML = knownPlaces().map(p => `<option value="${esc(p)}">`).join('');
   conv();
 }
 function conv() {
@@ -117,13 +118,14 @@ function conv() {
 }
 for (const k of ['cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
 $('amt').addEventListener('input', conv);
-$('date').addEventListener('change', () => { if (!editing) { st.cur = placeOf($('date').value)[2]; drawForm(); } });
+$('place').addEventListener('change', () => { const c = placeCur()[$('place').value.trim()]; if (c) { st.cur = c; drawForm(); } });
 
 function resetForm() {
   editing = null; const t = today();
   $('date').value = t;
-  st = { cur: placeOf(t)[2], cat: 'Food', paid: me() || names()[0], for: 'Both' };
-  $('amt').value = ''; $('note').value = '';
+  const lastPlace = ls.get('tm-lastplace', '');
+  st = { cur: placeCur()[lastPlace] || ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
+  $('amt').value = ''; $('note').value = ''; $('place').value = lastPlace;
   $('save').textContent = 'Add expense';
   $('cancel').classList.add('hide'); $('del').classList.add('hide');
   drawForm();
@@ -138,8 +140,11 @@ $('f').addEventListener('submit', e => {
   const row = {
     id: editing || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
     date: $('date').value, amt, cur: st.cur, rate, cad: Math.round(amt * rate * 100) / 100,
-    cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me()
+    cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me(),
+    place: $('place').value.trim().slice(0, 40)
   };
+  if (row.place) { const pc = placeCur(); pc[row.place] = row.cur; ls.set('tm-placecur', pc); ls.set('tm-lastplace', row.place); }
+  ls.set('tm-lastcur', row.cur);
   put(row);
   toast(editing ? 'Saved changes' : 'Added ' + money(row.cad));
   const wasEditing = editing; resetForm();
@@ -154,7 +159,7 @@ $('del').addEventListener('click', () => {
 function edit(id) {
   const x = view().find(y => y.id === id); if (!x) return;
   editing = id; st = { cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
-  $('amt').value = x.amt; $('date').value = x.date; $('note').value = x.note || '';
+  $('amt').value = x.amt; $('date').value = x.date; $('note').value = x.note || ''; $('place').value = x.place || '';
   $('save').textContent = 'Save changes';
   $('cancel').classList.remove('hide'); $('del').classList.remove('hide');
   drawForm(); location.hash = '#add';
@@ -195,7 +200,7 @@ function render() {
   const days = {}; for (const r of shown) (days[r.date] = days[r.date] || []).push(r);
   const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
-    `<div class="day"><h3><span>${esc(fmtD(d))} · ${esc(placeOf(d)[1])}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
+    `<div class="day"><h3><span>${esc(fmtD(d))}${[...new Set(es.map(e => e.place).filter(Boolean))].map(p => ' · ' + esc(p)).join('')}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
       ? `<button class="ex st${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.paid)} paid ${esc(e.for)} back</span><span class="a">${money(e.cad)}</span></button>`
       : `<button class="ex${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(e.paid)} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(e.for)}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
@@ -214,8 +219,9 @@ function render() {
   };
   const grp = f => { const m = {}; for (const e of spend) m[f(e)] = (m[f(e)] || 0) + e.cad; return Object.entries(m); };
   bars('byCat', grp(e => e.cat).sort((a, b) => b[1] - a[1]));
-  const order = data.places.map(p => p[1]);
-  bars('byPlace', grp(e => placeOf(e.date)[1]).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
+  const firstSeen = {}; for (const e of [...spend].sort((a, b) => a.date.localeCompare(b.date))) { const k = e.place || 'No place'; if (!(k in firstSeen)) firstSeen[k] = e.date; }
+  $('byPlace').closest('.card').classList.toggle('hide', !spend.some(e => e.place));
+  bars('byPlace', grp(e => e.place || 'No place').sort((a, b) => firstSeen[a[0]].localeCompare(firstSeen[b[0]])));
 
   // My budget
   const pendingMe = outbox.find(o => o.op === 'me');
@@ -233,7 +239,7 @@ function render() {
   const planned = m.budget / tripDays;
   let h;
   if (after) h = `<p class="mute">Trip finished</p><div class="big">${money0(m.budget - spent)}</div><p>left of your ${money0(m.budget)} budget</p>`;
-  else h = `<p class="mute">${before ? 'Trip starts in ' + dayDiff(t, m.start) + ' days · your daily allowance right now' : 'Day ' + dayN + ' of ' + tripDays + ' · ' + esc(placeOf(t)[1]) + ' · today you can spend'}</p>
+  else h = `<p class="mute">${before ? 'Trip starts in ' + dayDiff(t, m.start) + ' days · your daily allowance right now' : 'Day ' + dayN + ' of ' + tripDays + ' · today you can spend'}</p>
     <div class="big">${money0(before ? allowance : leftToday)}</div>
     ${before ? '' : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
     <p>${money0(spentToday)} spent of today's ${money0(allowance)}</p>`}`;

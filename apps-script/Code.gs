@@ -6,11 +6,11 @@
  * The phone app sends entries here and gets back only the rows each person
  * is allowed to see.
  *
- * Tabs it uses: Transactions, People, Rates, Places.
+ * Tabs it uses: Transactions, People, Rates.
  * Missing columns are added to the header row automatically.
  */
 
-const TX_COLS = ['ID', 'Date', 'Amount', 'Currency', 'Rate', 'CAD', 'Category', 'Paid by', 'For', 'Note', 'Added by'];
+const TX_COLS = ['ID', 'Date', 'Amount', 'Currency', 'Rate', 'CAD', 'Category', 'Paid by', 'For', 'Note', 'Added by', 'Place'];
 
 function doGet() {
   return out_({ ok: true, msg: 'Trip money connector is running.' });
@@ -122,6 +122,7 @@ function handle_(req) {
       arr[c['For']] = String(o['for'] || 'Both');
       arr[c.Note] = String(o.note || '').slice(0, 200);
       arr[c['Added by']] = me;
+      arr[c.Place] = String(o.place || '').slice(0, 40);
       if (!canSee(arr)) return; // you can only save entries you are part of
       const k = ids.indexOf(arr[c.ID]);
       if (k >= 0) {
@@ -146,11 +147,11 @@ function handle_(req) {
     return {
       id: String(x[c.ID]), date: ymd_(x[c.Date]), amt: num_(x[c.Amount]), cur: String(x[c.Currency]),
       rate: num_(x[c.Rate]), cad: num_(x[c.CAD]), cat: String(x[c.Category]), paid: String(x[c['Paid by']]),
-      'for': String(x[c['For']]), note: String(x[c.Note]), by: String(x[c['Added by']])
+      'for': String(x[c['For']]), note: String(x[c.Note]), by: String(x[c['Added by']]), place: String(x[c.Place] || '')
     };
   });
 
-  // Rates and route
+  // Rates
   const rates = { CAD: 1 };
   const rt = table_('Rates');
   rt.rows.forEach(function (x) { if (x[0]) rates[String(x[0]).trim()] = num_(x[1]); });
@@ -159,10 +160,6 @@ function handle_(req) {
   Object.keys(DEFAULT_RATES).forEach(function (k) {
     if (!rates[k]) { rt.sh.appendRow([k, DEFAULT_RATES[k]]); rates[k] = DEFAULT_RATES[k]; }
   });
-  const pl = table_('Places');
-  const places = pl.rows.filter(function (x) { return x[0] && x[1]; })
-    .map(function (x) { return [ymd_(x[0]), String(x[1]), String(x[2] || 'EUR')]; })
-    .sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
 
   const p = ppl.rows[r];
   return {
@@ -171,7 +168,6 @@ function handle_(req) {
     names: names,
     rows: rows,
     rates: rates,
-    places: places,
     at: new Date().toISOString()
   };
 }
