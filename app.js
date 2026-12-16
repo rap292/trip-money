@@ -25,7 +25,7 @@ const CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Groceries', 'Other'];
 
 // ---------- state ----------
 let cfg = ls.get('tm-cfg', null);           // {url, name, pin}
-let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142 }, places: DEF_PLACES, names: ['Racquelle', 'Brett'], me: null, at: null });
+let data = ls.get('tm-data', { rows: [], rates: { CAD: 1, EUR: 1.549, MAD: 0.142, USD: 1.442 }, places: DEF_PLACES, names: ['Racquelle', 'Brett'], me: null, at: null });
 let outbox = ls.get('tm-outbox', []);        // [{op:'put',row}|{op:'del',id}]
 let syncing = false, lastErr = '', editing = null, lastDel = null, filter = 'all';
 let st = {};
@@ -104,7 +104,7 @@ function seg(el, key, opts) {
   $(el).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('');
 }
 function drawForm() {
-  seg('cur', 'cur', [['MAD', 'MAD'], ['EUR', 'EUR'], ['CAD', 'CAD']]);
+  seg('cur', 'cur', [['MAD', 'MAD'], ['EUR', 'EUR'], ['USD', 'USD'], ['CAD', 'CAD']]);
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
   seg('paid', 'paid', names().map(n => [n, n]));
   seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, n + ' only'])]);
@@ -249,7 +249,7 @@ function render() {
   const dmax = Math.max(planned, ...last.map(d => spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0)), 1);
   $('days').innerHTML = last.map(d => { const v = spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0);
     return `<div class="bar"><span>${esc(parseD(d).toLocaleDateString('en-CA', { weekday: 'short', day: 'numeric' }))}</span><div class="t"><i class="${v > planned ? 'over' : ''}" style="width:${v / dmax * 100}%"></i></div><span class="v">${money0(v)}</span></div>`; }).join('');
-  $('who').textContent = `Signed in as ${me()}. ${data.at ? 'Last synced ' + new Date(data.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''} Rates: 1 EUR = ${data.rates.EUR} CAD, 1 MAD = ${data.rates.MAD} CAD (change them on the sheet's Rates tab).`;
+  $('who').textContent = `Signed in as ${me()}. ${data.at ? 'Last synced ' + new Date(data.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''} Rates: 1 EUR = ${data.rates.EUR} CAD, 1 USD = ${data.rates.USD} CAD, 1 MAD = ${data.rates.MAD} CAD (change them on the sheet's Rates tab).`;
   $('addHint').textContent = `Signed in as ${me()}. Entries save on this phone first and go to the Google Sheet when you have signal.`;
 }
 

@@ -2,7 +2,7 @@
 
 A free phone app for tracking and splitting trip spending between two people. It works offline and saves everything to a Google Sheet.
 
-- **Add:** log an amount in MAD, EUR or CAD. It converts to CAD and picks the city and currency from your route by date.
+- **Add:** log an amount in MAD, EUR, USD or CAD. It converts to CAD and picks the city and currency from your route by date.
 - **Tally:** every shared expense plus your own, grouped by day.
 - **Summary:** who owes whom, and spending by category and by place.
 - **My budget:** private to whoever is signed in. Shows how much you can spend today, which goes up or down with your spending.
