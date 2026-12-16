@@ -88,3 +88,5 @@ button{font-weight:600;font-size:16px}
 .hero p{font-weight:600}
 nav a{font-size:16px;font-weight:800}
 .conv{font-weight:700;font-size:16px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{border-radius:8px;border:2px solid var(--lime)}
