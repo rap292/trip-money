@@ -70,6 +70,12 @@ function view() {
   return [...m.values()];
 }
 
+// Google can take a while to wake up; give up after 30 s instead of hanging.
+function post(url, body) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 30000);
+  return fetch(url, { method: 'POST', body: JSON.stringify(body), signal: ac.signal }).finally(() => clearTimeout(t));
+}
+
 // ---------- sync ----------
 async function sync() {
   if (!cfg || syncing) return;
@@ -77,13 +83,13 @@ async function sync() {
   syncing = true; status();
   const ops = outbox.slice();
   try {
-    const res = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ name: cfg.name, pin: cfg.pin, ops }) });
+    const res = await post(cfg.url, { name: cfg.name, pin: cfg.pin, ops });
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || 'Sync failed');
     outbox = outbox.slice(ops.length); saveOutbox();
     data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data); lastErr = '';
-  } catch (e) { lastErr = String(e.message || e); }
+  } catch (e) { lastErr = e.name === 'AbortError' ? 'Google took too long to answer. Try again in a minute.' : String(e.message || e); }
   syncing = false; render();
 }
 function status() {
@@ -111,16 +117,23 @@ $('loginForm').addEventListener('submit', async e => {
   const url = $('lUrl').value.trim(), name = $('lName').value.trim(), pinRaw = $('lPin').value;
   $('lErr').textContent = '';
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { $('lErr').textContent = 'That link should start with https://script.google.com/'; return; }
-  const pin = await sha(name.toLowerCase() + ':' + pinRaw);
+  const btn = $('loginForm').querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Signing in… (can take up to 30 seconds)';
   try {
-    const res = await fetch(url, { method: 'POST', body: JSON.stringify({ name, pin, ops: [] }) });
-    const j = await res.json();
+    const pin = await sha(name.toLowerCase() + ':' + pinRaw);
+    const res = await post(url, { name, pin, ops: [] });
+    const text = await res.text();
+    let j; try { j = JSON.parse(text); } catch (x) { throw new Error('notjson'); }
     if (!j.ok) { $('lErr').textContent = j.error; return; }
     cfg = { url, name: j.me.name, pin }; ls.set('tm-cfg', cfg); idb.set('cfg', cfg);
     data = { rows: j.rows, rates: j.rates, names: j.names, me: j.me, at: j.at };
     ls.set('tm-data', data);
     resetForm(); location.hash = '#add'; route();
-  } catch (err) { $('lErr').textContent = 'Could not reach the connector. Check the link and that you are online.'; }
+  } catch (err) {
+    $('lErr').textContent = err.name === 'AbortError' ? 'Google took too long to answer. Try again; the second try is usually quicker.'
+      : err.message === 'notjson' ? 'The link answered, but not as the connector. In Apps Script, check the deployment is a Web app with access set to Anyone, and copy the link ending in /exec.'
+      : 'Could not reach the connector. Check the link and that you are online.';
+  } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
 });
 $('signout').addEventListener('click', () => {
   if (outbox.length && $('signout').dataset.sure !== '1') { $('signout').dataset.sure = '1'; $('signout').textContent = outbox.length + ' unsynced. Tap again to sign out anyway'; return; }
@@ -342,6 +355,9 @@ $('payForm').addEventListener('submit', e => {
 // ---------- routing ----------
 const VIEWS = ['add', 'tally', 'summary', 'budget'];
 function route() {
+  try { route_(); } catch (e) { toast('Something went wrong: ' + (e.message || e)); throw e; }
+}
+function route_() {
   let v = location.hash.slice(1);
   if (!cfg) v = 'login'; else if (!VIEWS.includes(v)) v = 'add';
   document.body.classList.toggle('out', !cfg);
