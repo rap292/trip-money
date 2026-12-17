@@ -228,7 +228,7 @@ function render() {
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
       ? `<button class="ex st ${pc(e.paid)}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(subj(e.paid))} paid ${esc(whom(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
-      : `<button class="ex ${pc(e.paid)}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}<b class="who">paid by ${esc(whom(e.paid))}</b> · ${e.for === 'Both' ? 'shared' : '<b class="who ' + pc(e.for) + '">for ' + esc(whom(e.for)) + '</b>'}</span></button>`).join('')}</div>`).join('')
+      : `<button class="ex ${pc(e.paid)} ${e.for === 'Both' ? 'shared' : 'solo'}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}<b class="who">paid by ${esc(whom(e.paid))}</b> · ${e.for === 'Both' ? '<b class="tag pb">Shared</b>' : '<b class="tag ' + pc(e.for) + '">Solo · ' + esc(who(e.for)) + '</b>'}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary

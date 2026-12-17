@@ -114,3 +114,8 @@ nav a{font-size:16px;font-weight:800}
 .ex .who.p0,.ex .who.p1{color:var(--c)}
 .owe .nm{color:var(--c)}
 .owe em{color:var(--ink);text-decoration:underline 4px var(--coral);text-underline-offset:6px}
+/* Both = purple; shared vs solo labels */
+.pb{--c:#6a1b9a;--ct:#f1e2f8}
+.ex .tag{display:inline-block;font-weight:800;font-size:13px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--c);color:#fff;letter-spacing:.02em;vertical-align:1px}
+.ex.shared{box-shadow:inset -7px 0 0 #6a1b9a}
+.ex .tag{background:#fff;color:var(--c);border:2px solid var(--c)}
