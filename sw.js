@@ -1,6 +1,6 @@
 // Keeps the app working offline (serves the saved copy first, then refreshes it),
 // and on Android sends waiting entries in the background when signal comes back.
-const CACHE = 'trip-money-v24';
+const CACHE = 'trip-money-v25';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo-64.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -9,10 +9,13 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // never cache the Google Sheet calls
+  // Network first (so a new version arrives in one piece), saved copy when offline or slow.
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
+    const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    if (!hit) return net;
+    const slow = new Promise(res => setTimeout(() => res(hit), 4000));
+    return Promise.race([net.catch(() => hit), slow]);
   }));
 });
 

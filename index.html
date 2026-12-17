@@ -159,6 +159,25 @@
     </form>
 </div>
 <div id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
+<div id="stuck" class="card" style="display:none;margin:14px"><h2>Money Plz didn't start</h2><p id="stuckMsg" class="mute"></p><p>Tap Repair. It reloads the app's files and keeps your sign-in and any entries that haven't synced yet.</p><button type="button" class="go" id="repair">Repair</button></div>
+<script>
+// Safety net: if the app hasn't started after 6 seconds, say why and offer a repair.
+(function () {
+  var errs = [];
+  addEventListener('error', function (e) { errs.push((e.message || 'Could not load ' + ((e.target && (e.target.src || e.target.href)) || 'a file')) + (e.lineno ? ' (line ' + e.lineno + ')' : '')); }, true);
+  setTimeout(function () {
+    if (document.getElementById('sync').textContent !== 'Loading…') return;
+    document.getElementById('stuckMsg').textContent = errs.length ? 'Error: ' + errs.join('; ') : 'It is still loading.';
+    document.getElementById('stuck').style.display = 'block';
+  }, 6000);
+  document.getElementById('repair').addEventListener('click', function () {
+    var jobs = [];
+    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+  });
+})();
+</script>
 <script src="app.js"></script>
 </body>
 </html>
