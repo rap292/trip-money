@@ -101,3 +101,37 @@ nav a{font-size:16px;font-weight:800}
 .modal{position:fixed;inset:0;background:rgba(6,20,15,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 .modal.hide{display:none}
 .modal form{width:100%;max-width:520px;background:var(--bg);border:2px solid var(--g);margin:0}
+/* colour coding: dark text on light tints, one colour per category */
+.c-Stay{--c:#3949ab;--ct:#e8eaf8}
+.c-Food{--c:#d84f00;--ct:#ffeedd}
+.c-Transport{--c:#0277bd;--ct:#e0f2fc}
+.c-Activities{--c:#ad1457;--ct:#fce4ef}
+.c-Groceries{--c:#2e7d32;--ct:#e5f4e3}
+.c-Other{--c:#546e7a;--ct:#eceff1}
+.c-Payback{--c:#9a6b00;--ct:#fff3c4}
+.c-exp{--c:#00695a;--ct:#e6f5c8}
+.c-ref{--c:#2e7d32;--ct:#dff3dc}
+.c-mine{--c:#00463c;--ct:#e6f5c8}
+#cat button,.filters button[class*="c-"]:not(.c-all){border:2px solid var(--c);color:var(--ink);background:#fff;box-shadow:inset 6px 0 0 var(--c)}
+#cat button[aria-pressed=true],.filters button[aria-pressed=true]:not(.c-all){background:var(--ct);border:3px solid var(--c);color:var(--ink);font-weight:800}
+#kind button.c-ref[aria-pressed=true]{background:var(--ct);border-color:var(--c)}
+.ex[class*="c-"]{background:var(--ct);border-left:7px solid var(--c)}
+.ex.st{border:2px dashed var(--c);border-left:7px solid var(--c);background:var(--ct)}
+.ex .a{color:var(--ink)}
+.ex.refund .a{color:#2e7d32}
+.ex .tag{font-style:normal;font-weight:800;color:var(--c);margin-right:2px}
+.ex .tag.rf{background:#2e7d32;color:#fff;border-radius:6px;padding:0 6px;margin-right:4px}
+.bar[class*="c-"] .t i{background:var(--c)}
+.bar[class*="c-"]>span:first-child{border-left:6px solid var(--c);padding-left:6px}
+#days .bar .t i{background:#2e7d32}
+#days .bar .t i.over{background:var(--coral)}
+.owe.in{color:var(--ink)}
+.owe.in em{color:#2e7d32}
+.owe.out em{color:#d0341c}
+.owe.sq{color:#2e7d32}
+.figs>div{border-left:6px solid var(--fc,var(--g));padding-left:10px}
+.figs .f-good{--fc:#2e7d32}.figs .f-good b{color:#2e7d32}
+.figs .f-blue{--fc:#0277bd}.figs .f-blue b{color:#0277bd}
+.figs .f-purple{--fc:#6a3fb5}.figs .f-purple b{color:#6a3fb5}
+.figs .f-bad{--fc:#d0341c}.figs b.bad{color:#d0341c}
+.meter i{background:#2e7d32}
