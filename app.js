@@ -60,6 +60,8 @@ const me = () => cfg && cfg.name;
 const who = n => n === me() ? 'Me' : n;
 const whom = n => n === me() ? 'me' : n;   // object form: "Alex paid me"
 const subj = n => n === me() ? 'I' : n;    // subject form: "I paid Alex"
+// Colour per person, by their order on the People tab (first blue, second orange).
+const pc = n => n === 'Both' ? 'pb' : 'p' + Math.max(0, names().indexOf(n));
 const other = () => names().find(n => n !== me()) || '';
 
 function view() {
@@ -128,7 +130,7 @@ $('signout').addEventListener('click', () => {
 
 // ---------- add / edit form ----------
 function seg(el, key, opts) {
-  $(el).innerHTML = opts.map(([v, l]) => `<button type="button" class="c-${esc(v)}" data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('');
+  $(el).innerHTML = opts.map(([v, l]) => `<button type="button"${key === 'paid' || key === 'for' ? ' class="' + pc(v) + '"' : ''} data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('');
 }
 function drawForm() {
   seg('kind', 'kind', [['exp', 'Expense'], ['ref', 'Refund']]);
@@ -218,23 +220,22 @@ function render() {
 
   // Tally
   $('filt').innerHTML = [['all', 'All'], ['mine', 'Mine'], ...CATS.map(c => [c, c]), ['Payback', 'Paybacks']]
-    .map(([v, l]) => `<button type="button" class="c-${esc(v)}" data-v="${esc(v)}" aria-pressed="${filter === v}">${esc(l)}</button>`).join('');
+    .map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${filter === v}">${esc(l)}</button>`).join('');
   const shown = rows.filter(r => filter === 'all' || r.cat === filter || (filter === 'mine' && share(r) > 0))
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
   const days = {}; for (const r of shown) (days[r.date] = days[r.date] || []).push(r);
   const fmtD = d => parseD(d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
-      ? `<button class="ex st c-Payback${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(subj(e.paid))} paid ${esc(whom(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
-      : `<button class="ex c-${esc(e.cat)}${e.amt < 0 ? ' refund' : ''}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? '<i class="tag rf">Refund</i> ' : ''}<i class="tag">${esc(e.cat)}</i> ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}paid by ${esc(whom(e.paid))} · ${e.for === 'Both' ? 'shared' : 'for ' + esc(whom(e.for))}</span></button>`).join('')}</div>`).join('')
+      ? `<button class="ex st ${pc(e.paid)}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(subj(e.paid))} paid ${esc(whom(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
+      : `<button class="ex ${pc(e.paid)}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}<b class="who">paid by ${esc(whom(e.paid))}</b> · ${e.for === 'Both' ? 'shared' : '<b class="who ' + pc(e.for) + '">for ' + esc(whom(e.for)) + '</b>'}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary
   const bal = balance(rows), o = other();
-  if (Math.abs(bal) < 0.01) { $('owe').className = 'owe sq'; $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; }
+  if (Math.abs(bal) < 0.01) { $('owe').textContent = 'All square'; $('owe2').textContent = 'Nobody owes anything right now.'; }
   else {
-    $('owe').className = 'owe ' + (bal > 0 ? 'in' : 'out');
-    $('owe').innerHTML = bal > 0 ? `${esc(o)} owes me <em>${money(bal)} CAD</em>` : `I owe ${esc(o)} <em>${money(-bal)} CAD</em>`;
+    $('owe').innerHTML = bal > 0 ? `<span class="nm ${pc(o)}">${esc(o)}</span> owes me <em>${money(bal)} CAD</em>` : `I owe <span class="nm ${pc(o)}">${esc(o)}</span> <em>${money(-bal)} CAD</em>`;
     $('owe2').textContent = 'In Canadian dollars. Shared costs count as half each, plus anything one of you paid for the other.';
   }
   drawPay(bal);
@@ -242,7 +243,7 @@ function render() {
   if (Math.abs(bal) >= 0.01) $('payFull').textContent = `Paid in full (${money(Math.abs(bal))} CAD)`;
   const bars = (el, groups) => {
     const max = Math.max(1, ...groups.map(g => Math.abs(g[1])));
-    $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar c-${esc(k)}"><span>${esc(k)}</span><div class="t"><i style="width:${Math.max(0, v) / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
+    $(el).innerHTML = groups.length ? groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${Math.max(0, v) / max * 100}%"></i></div><span class="v">${money0(v)}</span></div>`).join('') : '<p class="mute">Nothing logged yet.</p>';
   };
   const grp = f => { const m = {}; for (const e of spend) { const v = share(e); if (v) m[f(e)] = (m[f(e)] || 0) + v; } return Object.entries(m).filter(g => Math.abs(g[1]) >= 0.005); };
   bars('byCat', grp(e => e.cat).sort((a, b) => b[1] - a[1]));
@@ -271,11 +272,11 @@ function render() {
   const spentInTrip = spend.filter(r => r.date >= m.start && r.date <= t).reduce((s, r) => s + share(r), 0);
   const avg = dayN > 0 ? spentInTrip / dayN : 0;
   $('figs').innerHTML = [
-    ['Budget left', money0(m.budget - spent), m.budget - spent < 0, 'good'],
-    ['Spent so far', money0(spent), false, 'blue'],
-    ['Days left', String(daysLeft), false, 'purple'],
-    ['Average a day', dayN > 0 ? money0(avg) : '–', avg > planned, 'good']
-  ].map(([l, v, bad, c]) => `<div class="f-${bad ? 'bad' : c}"><span class="mute">${esc(l)}</span><b class="${bad ? 'bad' : ''}">${esc(v)}</b></div>`).join('');
+    ['Budget left', money0(m.budget - spent), m.budget - spent < 0],
+    ['Spent so far', money0(spent), false],
+    ['Days left', String(daysLeft), false],
+    ['Average a day', dayN > 0 ? money0(avg) : '–', avg > planned]
+  ].map(([l, v, bad]) => `<div><span class="mute">${esc(l)}</span><b class="${bad ? 'bad' : ''}">${esc(v)}</b></div>`).join('');
   const last = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last.push(ymd(d)); }
   const dmax = Math.max(planned, ...last.map(d => spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0)), 1);
   $('days').innerHTML = last.map(d => { const v = spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0);
