@@ -290,6 +290,18 @@ function render() {
     ['Days left', String(daysLeft), false],
     ['Average a day', dayN > 0 ? money0(avg) : '–', avg > planned]
   ].map(([l, v, bad]) => `<div><span class="mute">${esc(l)}</span><b class="${bad ? 'bad' : ''}">${esc(v)}</b></div>`).join('');
+  // Average a day by category: trip days only (pre-booked costs left out), your share.
+  const inTrip = spend.filter(r => r.date >= m.start && r.date <= t);
+  if (dayN > 0) {
+    const cm = {}; for (const r of inTrip) { const v = share(r); if (v) cm[r.cat] = (cm[r.cat] || 0) + v; }
+    const cg = Object.entries(cm).map(([k, v]) => [k, v / dayN]).filter(g => g[1] >= 0.005).sort((a, b) => b[1] - a[1]);
+    const cmax = Math.max(1, ...cg.map(g => g[1]));
+    $('dayCat').innerHTML = cg.length ? cg.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v / cmax * 100}%"></i></div><span class="v">${money(v)}</span></div>`).join('') : '<p class="mute">Nothing spent on the trip yet.</p>';
+    $('dayCatNote').textContent = `Over ${dayN} day${dayN === 1 ? '' : 's'} so far, ${money(avg)} a day in total. Pre-booked costs before your first day aren't included.`;
+  } else {
+    $('dayCat').innerHTML = '';
+    $('dayCatNote').textContent = 'This fills in from the first day of your trip. Pre-booked costs aren\'t included.';
+  }
   const last = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last.push(ymd(d)); }
   const dmax = Math.max(planned, ...last.map(d => spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0)), 1);
   $('days').innerHTML = last.map(d => { const v = spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0);
