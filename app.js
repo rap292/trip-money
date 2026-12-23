@@ -152,6 +152,8 @@ function drawForm() {
   seg('cat', 'cat', (editing && st.cat === 'Payback' ? [...CATS, 'Payback'] : CATS).map(c => [c, c]));
   seg('paid', 'paid', names().map(n => [n, who(n)]));
   seg('for', 'for', [['Both', 'Both'], ...names().map(n => [n, who(n) + ' only'])]);
+  const start = (data.me && data.me.start) || '2027-01-20';
+  $('onWrap').classList.toggle('hide', !($('on').value || ($('date').value < start && st.cat !== 'Transport' && st.cat !== 'Payback')));
   conv();
 }
 function conv() {
@@ -161,12 +163,13 @@ function conv() {
 }
 for (const k of ['kind', 'cur', 'cat', 'paid', 'for']) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; drawForm(); });
 $('amt').addEventListener('input', conv);
+$('date').addEventListener('input', drawForm);
 
 function resetForm() {
   editing = null; const t = today();
   $('date').value = t;
   st = { kind: 'exp', cur: ls.get('tm-lastcur', 'CAD'), cat: 'Food', paid: me() || names()[0], for: 'Both' };
-  $('amt').value = ''; $('note').value = '';
+  $('amt').value = ''; $('note').value = ''; $('on').value = '';
   $('save').textContent = 'Add expense';
   $('cancel').classList.add('hide'); $('del').classList.add('hide');
   drawForm();
@@ -184,6 +187,7 @@ $('f').addEventListener('submit', e => {
     date: $('date').value, amt, cur: st.cur, rate, cad: Math.round(amt * rate * 100) / 100,
     cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me()
   };
+  if ($('on').value && !$('onWrap').classList.contains('hide')) row.on = $('on').value;
   ls.set('tm-lastcur', row.cur);
   put(row);
   toast(editing ? 'Saved changes' : (amt < 0 ? 'Refund added ' : 'Added ') + money(Math.abs(row.cad)));
@@ -199,7 +203,7 @@ $('del').addEventListener('click', () => {
 function edit(id) {
   const x = view().find(y => y.id === id); if (!x) return;
   editing = id; st = { kind: x.amt < 0 ? 'ref' : 'exp', cur: x.cur, cat: x.cat, paid: x.paid, for: x.for };
-  $('amt').value = Math.abs(x.amt); $('date').value = x.date; $('note').value = x.note || '';
+  $('amt').value = Math.abs(x.amt); $('date').value = x.date; $('note').value = x.note || ''; $('on').value = x.on || '';
   $('cancel').classList.remove('hide'); $('del').classList.remove('hide');
   drawForm(); location.hash = '#add';
 }
@@ -241,7 +245,7 @@ function render() {
   $('list').innerHTML = Object.keys(days).length ? Object.entries(days).map(([d, es]) =>
     `<div class="day"><h3><span>${esc(fmtD(d))}</span><span>${money0(es.filter(e => e.cat !== 'Payback').reduce((s, e) => s + e.cad, 0))}</span></h3>${es.map(e => e.cat === 'Payback'
       ? `<button class="ex st ${pc(e.paid)}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(subj(e.paid))} paid ${esc(whom(e.for))} back</span><span class="a">${money(e.cad)}</span></button>`
-      : `<button class="ex ${pc(e.paid)} ${e.for === 'Both' ? 'shared' : 'solo'}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}<b class="who">paid by ${esc(whom(e.paid))}</b> · ${e.for === 'Both' ? '<b class="tag pb">Shared</b>' : '<b class="tag ' + pc(e.for) + '">Solo · ' + esc(who(e.for)) + '</b>'}</span></button>`).join('')}</div>`).join('')
+      : `<button class="ex ${pc(e.paid)} ${e.for === 'Both' ? 'shared' : 'solo'}${e.wait ? ' wait' : ''}" data-id="${esc(e.id)}"><span>${esc(e.note || e.cat)}</span><span class="a">${money(e.cad)}</span><span class="m">${e.amt < 0 ? 'Refund · ' : ''}${esc(e.cat)} · ${e.on ? 'for ' + esc(fmtD(e.on)) + ' · ' : ''}${e.cur !== 'CAD' ? esc(Number(e.amt).toLocaleString('en-CA')) + ' ' + esc(e.cur) + ' · ' : ''}<b class="who">paid by ${esc(whom(e.paid))}</b> · ${e.for === 'Both' ? '<b class="tag pb">Shared</b>' : '<b class="tag ' + pc(e.for) + '">Solo · ' + esc(who(e.for)) + '</b>'}</span></button>`).join('')}</div>`).join('')
     : '<p class="mute pad">Nothing here yet. Add an expense on the Add page.</p>';
 
   // Summary
@@ -282,7 +286,8 @@ function render() {
     ${before ? '' : `<div class="meter"><i class="${leftToday < 0 ? 'over' : ''}" style="width:${allowance > 0 ? Math.min(100, spentToday / allowance * 100) : 100}%"></i></div>
     <p>${money0(spentToday)} spent of today's ${money0(allowance)}</p>`}`;
   $('budgetHero').innerHTML = h;
-  const spentInTrip = spend.filter(r => r.date >= m.start && r.date <= t).reduce((s, r) => s + share(r), 0);
+  const day = r => r.on || r.date; // a pre-booked cost counts on the trip day it's for
+  const spentInTrip = spend.filter(r => day(r) >= m.start && day(r) <= t).reduce((s, r) => s + share(r), 0);
   const avg = dayN > 0 ? spentInTrip / dayN : 0;
   $('figs').innerHTML = [
     ['Budget left', money0(m.budget - spent), m.budget - spent < 0],
@@ -291,16 +296,16 @@ function render() {
     ['Average a day', dayN > 0 ? money0(avg) : '–', avg > planned]
   ].map(([l, v, bad]) => `<div><span class="mute">${esc(l)}</span><b class="${bad ? 'bad' : ''}">${esc(v)}</b></div>`).join('');
   // Average a day by category: trip days only (pre-booked costs left out), your share.
-  const inTrip = spend.filter(r => r.date >= m.start && r.date <= t);
+  const inTrip = spend.filter(r => day(r) >= m.start && day(r) <= t);
   if (dayN > 0) {
     const cm = {}; for (const r of inTrip) { const v = share(r); if (v) cm[r.cat] = (cm[r.cat] || 0) + v; }
     const cg = Object.entries(cm).map(([k, v]) => [k, v / dayN]).filter(g => g[1] >= 0.005).sort((a, b) => b[1] - a[1]);
     const cmax = Math.max(1, ...cg.map(g => g[1]));
     $('dayCat').innerHTML = cg.length ? cg.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v / cmax * 100}%"></i></div><span class="v">${money(v)}</span></div>`).join('') : '<p class="mute">Nothing spent on the trip yet.</p>';
-    $('dayCatNote').textContent = `Over ${dayN} day${dayN === 1 ? '' : 's'} so far, ${money(avg)} a day in total. Pre-booked costs before your first day aren't included.`;
+    $('dayCatNote').textContent = `Over ${dayN} day${dayN === 1 ? '' : 's'} so far, ${money(avg)} a day in total. Pre-booked costs count on the trip day they're for, if you set one.`;
   } else {
     $('dayCat').innerHTML = '';
-    $('dayCatNote').textContent = 'This fills in from the first day of your trip. Pre-booked costs aren\'t included.';
+    $('dayCatNote').textContent = 'This fills in from the first day of your trip. Pre-booked costs count on the trip day they\'re for, if you set one.';
   }
   const last = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last.push(ymd(d)); }
   const dmax = Math.max(planned, ...last.map(d => spend.filter(r => r.date === d).reduce((s, r) => s + share(r), 0)), 1);

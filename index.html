@@ -56,6 +56,11 @@
       <div><label for="date">Date</label><input id="date" type="date" required></div>
       <div class="wide"><label for="note">Note (optional)</label><input id="note" maxlength="80" placeholder="Dinner in the medina"></div>
     </div>
+    <div id="onWrap" class="hide">
+      <label for="on">Booked ahead? Trip day it's for (optional)</label>
+      <input id="on" type="date">
+      <p class="mute">Counts it in your average for that day. For a multi-night stay, pick the first night. Your budget and daily allowance aren't affected.</p>
+    </div>
     <div class="row">
       <button class="go" type="submit" id="save">Add expense</button>
       <button type="button" id="cancel" class="hide">Cancel</button>
