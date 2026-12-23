@@ -10,7 +10,7 @@
  * Missing columns are added to the header row automatically.
  */
 
-const TX_COLS = ['ID', 'Date', 'Amount', 'Currency', 'Rate', 'CAD', 'Category', 'Paid by', 'For', 'Note', 'Added by', 'For day'];
+const TX_COLS = ['ID', 'Date', 'Amount', 'Currency', 'Rate', 'CAD', 'Category', 'Paid by', 'For', 'Note', 'Added by'];
 
 function doGet() {
   return out_({ ok: true, msg: 'Money Plz connector is running.' });
@@ -122,7 +122,6 @@ function handle_(req) {
       arr[c['For']] = String(o['for'] || 'Both');
       arr[c.Note] = String(o.note || '').slice(0, 200);
       arr[c['Added by']] = me;
-      arr[c['For day']] = o.on ? String(o.on).slice(0, 10) : '';
       if (!canSee(arr)) return; // you can only save entries you are part of
       const k = ids.indexOf(arr[c.ID]);
       if (k >= 0) {
@@ -147,8 +146,7 @@ function handle_(req) {
     return {
       id: String(x[c.ID]), date: ymd_(x[c.Date]), amt: num_(x[c.Amount]), cur: String(x[c.Currency]),
       rate: num_(x[c.Rate]), cad: num_(x[c.CAD]), cat: String(x[c.Category]), paid: String(x[c['Paid by']]),
-      'for': String(x[c['For']]), note: String(x[c.Note]), by: String(x[c['Added by']]),
-      on: x[c['For day']] ? ymd_(x[c['For day']]) : ''
+      'for': String(x[c['For']]), note: String(x[c.Note]), by: String(x[c['Added by']])
     };
   });
 

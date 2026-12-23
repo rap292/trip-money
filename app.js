@@ -64,10 +64,12 @@ const subj = n => n === me() ? 'I' : n;    // subject form: "I paid Alex"
 const pc = n => n === 'Both' ? 'pb' : 'p' + Math.max(0, names().indexOf(n));
 const other = () => names().find(n => n !== me()) || '';
 
+const ON = /\s*\[for (\d{4}-\d{2}-\d{2})\]$/;
+const tidy = r => { const x = ON.exec(r.note || ''); return x ? Object.assign({}, r, { on: x[1], note: r.note.replace(ON, '') }) : r; };
 function view() {
   const m = new Map(data.rows.map(r => [r.id, r]));
   for (const o of outbox) { if (o.op === 'put') m.set(o.row.id, Object.assign({ wait: true }, o.row)); else m.delete(o.id); }
-  return [...m.values()];
+  return [...m.values()].map(tidy);
 }
 
 // Google can take a while to wake up; give up after 30 s instead of hanging.
@@ -187,7 +189,8 @@ $('f').addEventListener('submit', e => {
     date: $('date').value, amt, cur: st.cur, rate, cad: Math.round(amt * rate * 100) / 100,
     cat: st.cat, paid: st.paid, for: st.for, note: $('note').value.trim().slice(0, 80), by: me()
   };
-  if ($('on').value && !$('onWrap').classList.contains('hide')) row.on = $('on').value;
+  // The trip day rides along at the end of the note, e.g. "Riad [for 2027-01-24]", so the sheet needs no new column.
+  if ($('on').value && !$('onWrap').classList.contains('hide')) row.note = (row.note ? row.note + ' ' : '') + '[for ' + $('on').value + ']';
   ls.set('tm-lastcur', row.cur);
   put(row);
   toast(editing ? 'Saved changes' : (amt < 0 ? 'Refund added ' : 'Added ') + money(Math.abs(row.cad)));
